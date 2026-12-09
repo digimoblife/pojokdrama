@@ -33,7 +33,10 @@ const DOUBLE_YEAR = /-(\d{4})-\1(?:-|$)/;
 export function planMerges(rows: MergeRow[]): MergePlan[] {
   const groups = new Map<string, MergeRow[]>();
   for (const r of rows) {
-    const k = `${r.type}|${r.year}|${cleanTitle(r.title, r.year).toLowerCase()}`;
+    // Tahun di akhir judul diabaikan untuk pengelompokan: "Obsessed 2014" dan "Film Korea Obsessed 2014"
+    // (dirapikan menjadi "Obsessed") adalah film yang sama.
+    const base = cleanTitle(r.title, r.year).replace(new RegExp(`\\s+${r.year}$`), "");
+    const k = `${r.type}|${r.year}|${base.toLowerCase()}`;
     const g = groups.get(k);
     if (g) g.push(r); else groups.set(k, [r]);
   }
@@ -42,7 +45,9 @@ export function planMerges(rows: MergeRow[]): MergePlan[] {
   const plans: MergePlan[] = [];
 
   for (const g of groups.values()) {
-    const clean = cleanTitle(g[0].title, g[0].year);
+    // Judul utama mengikuti baris yang aslinya sudah bersih (tidak diubah cleanTitle), bila ada.
+    const tidy = g.find((r) => cleanTitle(r.title, r.year) === r.title);
+    const clean = tidy ? tidy.title : cleanTitle(g[0].title, g[0].year);
     const want = titleSlug(clean, g[0].year);
     const score = (r: MergeRow) => [
       r.slug === want ? 1 : 0,

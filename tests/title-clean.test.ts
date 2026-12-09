@@ -71,6 +71,18 @@ test("planMerges: keeper draf ikut tayang bila duplikatnya tayang; film dan seri
   assert.equal(plans[0].publish, true);
 });
 
+test("planMerges: tahun di akhir judul tidak memisahkan judul yang sama", () => {
+  const plans = planMerges([
+    row({ id: 143, type: "film", category: "Film Korea", year: 2014, title: "Obsessed 2014", slug: "obsessed-2014-2014", episodes: 0 }),
+    row({ id: 318, type: "film", category: "Film Korea", year: 2014, title: "Film Korea Obsessed 2014", slug: "film-korea-obsessed-2014-2014", episodes: 0 }),
+  ]);
+  assert.equal(plans.length, 1);
+  assert.equal(plans[0].keeper.id, 143);
+  assert.equal(plans[0].title, "Obsessed 2014");
+  assert.equal(plans[0].slug, "obsessed-2014");
+  assert.deepEqual(plans[0].dups.map((d) => d.id), [318]);
+});
+
 test("planMerges: slug tujuan yang sudah dipakai judul lain tidak direbut", () => {
   const plans = planMerges([
     row({ id: 1, title: "Drama Korea Voice", slug: "drama-korea-voice-2017-2017" }),
