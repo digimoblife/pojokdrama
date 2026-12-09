@@ -8,9 +8,9 @@ import { looksCut } from "./seo-text";
 export const IMPORT_COLUMNS = [
   { label: "Judul", key: "judul", required: true, rule: "Teks. Judul resmi yang tampil di situs", example: "Cahaya di Ujung Jalan" },
   { label: "Tahun", key: "tahun", required: false, rule: "4 digit (mis. 2016). Bila kosong diambil dari tanggal rilis, atau diisi tahun ini dengan peringatan", example: "2026" },
-  { label: "Kategori", key: "kategori", required: true, rule: "12 kategori. Boleh beberapa nilai dipisah |, misalnya 2026|Action|Drama Korea|Romance. Nilai yang cocok dengan 12 kategori menjadi kategori utama (bila tidak ada, jadi Lainnya); sisanya disimpan sebagai tag", example: "Drama Korea" },
+  { label: "Kategori", key: "kategori", required: true, rule: "12 kategori. Boleh beberapa nilai dipisah | atau ;, misalnya 2026|Action|Drama Korea|Romance. Nilai yang cocok dengan 12 kategori menjadi kategori utama (bila tidak ada, jadi Lainnya); sisanya disimpan sebagai tag", example: "Drama Korea" },
   { label: "Sutradara", key: "sutradara", required: false, rule: "Teks. Beberapa nama dipisah koma", example: "Kim Do-yoon" },
-  { label: "Pemeran", key: "pemeran", required: false, rule: "Teks. Beberapa nama dipisah koma (CSV: beri tanda kutip)", example: "Han Seo-jin, Lee Min-ho" },
+  { label: "Pemeran", key: "pemeran", required: false, rule: "Teks. Beberapa nama dipisah koma atau titik koma (CSV: beri tanda kutip)", example: "Han Seo-jin, Lee Min-ho" },
   { label: "Sinopsis", key: "sinopsis", required: false, rule: "Teks. Disarankan diisi (dipakai untuk SEO)", example: "Seorang guru kembali ke kampung halaman..." },
   { label: "Episode", key: "episode", required: false, rule: "Angka bulat mulai 1. Kosong = film. Di kategori Film kolom ini diabaikan", example: "1" },
   { label: "URL video 480", key: "url_video_480", required: false, rule: "URL mp4 origin, diawali http:// atau https://. Bila kosong dipakai URL 720", example: "http://video.example.test/cdj-1-480.mp4" },
@@ -100,6 +100,11 @@ const normKey = (k: string) => {
   return KEY_ALIASES[n] ?? n;
 };
 
+/** Pemeran dipisah koma, atau titik koma bila ada (mis. "A - Peran; B - Peran"). */
+export function splitCast(v: string): string[] {
+  return v.split(v.includes(";") ? ";" : ",").map((x) => x.trim()).filter(Boolean);
+}
+
 export function categoryMap() {
   const m = new Map<string, Category>();
   for (const c of CATEGORIES) m.set(c.toLowerCase(), c);
@@ -153,7 +158,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     const line = i + firstLine;
     const errs: string[] = [];
     const judul = (o.judul ?? "").trim();
-    const tokens = String(o.kategori ?? "").split("|").map((x) => x.trim()).filter(Boolean);
+    const tokens = String(o.kategori ?? "").split(/[|;]/).map((x) => x.trim()).filter(Boolean);
     const matches = tokens.filter((x) => cm.has(x.toLowerCase()));
     const category: Category = matches.length ? cm.get(matches[0].toLowerCase())! : "Lainnya";
     // Tahun longgar: "2016", "2016.0", "2016-2017", "(2016)". Bila kosong/tidak terbaca, ambil dari
@@ -221,7 +226,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     t.episodes.push({ number: ep === "" ? 0 : parseInt(ep, 10), url480: u4, url720: u7 });
     if (!t.overview && o.sinopsis) t.overview = o.sinopsis;
     if (!t.director && o.sutradara) t.director = o.sutradara;
-    if (!t.cast.length && o.pemeran) t.cast = o.pemeran.split(",").map((x) => x.trim()).filter(Boolean);
+    if (!t.cast.length && o.pemeran) t.cast = splitCast(o.pemeran);
     if (o.url_poster) {
       if (HTTP.test(o.url_poster)) { if (!t.posterUrl) t.posterUrl = o.url_poster; } else t.badPoster = true;
     }

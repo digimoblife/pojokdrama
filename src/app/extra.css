@@ -206,3 +206,28 @@ button:not([disabled]):active,.btn:not([disabled]):active,.ni:active,[role="butt
 .radios label{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);font-weight:600;font-size:14px;cursor:pointer}
 .radios label:has(input:checked){border-color:var(--pr);background:var(--pk)}
 .radios input{accent-color:var(--pr)}
+
+/* ---- baris poster yang bisa digeser ---- */
+.sc{position:relative}
+.sc .scroller{scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding:4px 2px 8px;scroll-padding-inline:2px}
+.sc .scroller::-webkit-scrollbar{display:none}
+/* pudar di tepi yang masih punya isi */
+.sc::before,.sc::after{content:"";position:absolute;top:0;bottom:22px;width:44px;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s}
+.sc::before{left:0;background:linear-gradient(90deg,var(--bg),transparent)}
+.sc::after{right:0;background:linear-gradient(270deg,var(--bg),transparent)}
+.sc[data-start="false"]::before,.sc[data-end="false"]::after{opacity:1}
+/* tombol panah (hanya perangkat dengan kursor) */
+.scn{display:none}
+@media (hover:hover) and (pointer:fine){
+  .scn{display:grid;place-items:center;position:absolute;top:calc(50% - 50px);z-index:3;width:42px;height:42px;border-radius:50%;
+    border:1px solid var(--bd);background:color-mix(in srgb,var(--sf) 88%,transparent);color:var(--tx);cursor:pointer;
+    backdrop-filter:blur(8px);box-shadow:var(--sh);opacity:0;transform:scale(.9);transition:opacity .18s,transform .18s,background .18s,color .18s}
+  .scn.prev{left:-8px}.scn.next{right:-8px}
+  .sc:hover .scn:not(:disabled),.scn:focus-visible{opacity:1;transform:scale(1)}
+  .scn:not(:disabled):hover{background:var(--pr);color:var(--on);border-color:var(--pr)}
+  .scn:disabled{pointer-events:none}
+}
+/* indikator posisi */
+.scb{height:3px;border-radius:3px;background:var(--bd);margin:4px 2px 0;position:relative;overflow:hidden}
+.scb i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--pr);transition:left .12s linear}
+@media (prefers-reduced-motion:reduce){.scn,.sc::before,.sc::after,.scb i{transition:none}}

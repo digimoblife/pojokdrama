@@ -38,7 +38,8 @@ export default async function Users({ searchParams }: { searchParams: SP }) {
 
   return (
     <>
-      <div className="pgh"><div><h1>Pengguna</h1><p>{n} akun{q || st ? " cocok dengan filter" : ""}. Buka pengguna untuk memberi premium, memblokir, atau mengirim reset password.</p></div></div>
+      <div className="pgh"><div><h1>Pengguna</h1><p>{n} akun{q || st ? " cocok dengan filter" : ""}. Buka pengguna untuk memberi premium, memblokir, atau mengirim reset password.</p></div>
+        <div className="tools"><Link className="btn pre" href={`${ADMIN_PATH}/pengguna/gratis`}>Beri langganan gratis</Link></div></div>
       <Flash ok={first(sp.ok)} err={first(sp.err)} />
       <form method="get" className="tools" style={{ marginBottom: 14 }}>
         <input className="fi" type="search" name="q" defaultValue={q} placeholder="Cari nama atau email" aria-label="Cari pengguna" />

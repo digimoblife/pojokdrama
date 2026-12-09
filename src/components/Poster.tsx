@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { Scroller } from "./Scroller";
 import { posterSub, titleHref, type TitleCard } from "@/lib/titles";
 
 export function Poster({ t, rank, ep }: { t: TitleCard; rank?: number; ep?: number }) {
@@ -32,7 +33,7 @@ export function Row({ title, href, children }: { title: string; href?: string; c
         <h2>{title}</h2>
         {href && <Link href={href}>Lihat semua</Link>}
       </div>
-      <div className="scroller">{children}</div>
+      <Scroller>{children}</Scroller>
     </section>
   );
 }

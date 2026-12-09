@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
+import { Scroller } from "./Scroller";
 import { clearProg, parseAll, readAll, useProgRaw, type Prog } from "@/lib/progress";
 
 type Item = { id: number; slug: string; type: "film" | "series"; title: string; poster: string | null; hue: number; ep: number; pos: number; dur: number; ts: number };
@@ -63,7 +64,7 @@ export function ContinueRow() {
         <h2>Lanjutkan Menonton</h2>
         <button className="clr" onClick={() => { clearProg(); setRemote([]); }} aria-label="Hapus daftar lanjutkan menonton di perangkat ini">Hapus daftar</button>
       </div>
-      <div className="scroller">{items.map((it) => <Card key={it.id} it={it} />)}</div>
+      <Scroller>{items.map((it) => <Card key={it.id} it={it} />)}</Scroller>
     </section>
   );
 }
@@ -84,7 +85,7 @@ export function SimilarRow() {
   return (
     <section className="row">
       <div className="rowhead"><h2>Mirip {data.name}</h2></div>
-      <div className="scroller">
+      <Scroller>
         {data.items.map((t) => (
           <Link key={t.id} className="poster" href={t.href} style={{ "--h": t.hue } as CSSProperties}>
             <div className={`pimg${t.poster ? " has" : ""}`}>
@@ -97,7 +98,7 @@ export function SimilarRow() {
             <div className="pmeta"><h3>{t.title}</h3><p>{t.sub}</p></div>
           </Link>
         ))}
-      </div>
+      </Scroller>
     </section>
   );
 }

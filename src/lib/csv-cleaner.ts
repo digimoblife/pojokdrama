@@ -106,6 +106,8 @@ export function cleanRows(rows: string[][]): CleanResult {
   rows.slice(1).forEach((r, n) => {
     if (r.every((c) => !c.trim())) return;
     const row = header.map((_, i) => (idx[i] >= 0 ? r[idx[i]] ?? "" : "").replace(/[ \t]+/g, " ").trim());
+    row[2] = row[2].split(/[|;]/).map((x) => x.trim()).filter(Boolean).join("|"); // pemisah kategori baku: |
+    if (row[4].includes(";")) row[4] = row[4].split(";").map((x) => x.trim()).filter(Boolean).join(", "); // pemeran: pisah dengan koma
     const v = processVideoCells(row[I480], row[I720]);
     row[I480] = v.v480; row[I720] = v.v720;
     for (const msg of v.warn) notes.push({ line: n + 2, msg });

@@ -9,6 +9,7 @@ import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { posterSrc } from "@/lib/titles";
 import { Flash, first, type SP } from "@/components/admin/Flash";
 import { Select } from "@/components/Select";
+import { CATEGORIES } from "@/db/schema";
 
 export default async function EditTitle({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   await requireAdmin();
@@ -35,6 +36,10 @@ export default async function EditTitle({ params, searchParams }: { params: Prom
         <h2>Informasi judul</h2>
         <div className="fgrid">
           <label className="fr">Judul<input className="fi" name="title" defaultValue={t.title} required maxLength={200} /></label>
+          <label className="fr">Kategori
+            <Select name="category" ariaLabel="Kategori" defaultValue={t.category}
+              options={CATEGORIES.filter((c) => t.type === "film" || !c.startsWith("Film ")).map((c) => ({ value: c, label: c }))} />
+          </label>
           <label className="fr">Tahun<input className="fi" name="year" type="number" defaultValue={t.year} required /></label>
           <label className="fr">Tanggal rilis <small>untuk urutan Baru Tayang</small>
             <input className="fi" name="releaseDate" type="date" defaultValue={t.releaseDate ?? ""} /></label>
@@ -55,7 +60,7 @@ export default async function EditTitle({ params, searchParams }: { params: Prom
             <label className="fr">Durasi (menit)<input className="fi" name="runtime" type="number" min={1} defaultValue={t.runtimeMinutes ?? ""} /></label>
           )}
         </div>
-        <label className="fr" style={{ marginTop: 14 }}>Pemeran <small>dipisah koma</small>
+        <label className="fr" style={{ marginTop: 14 }}>Pemeran <small>dipisah koma atau titik koma</small>
           <input className="fi" name="cast" defaultValue={t.cast.join(", ")} /></label>
         <label className="fr" style={{ marginTop: 14 }}>Sinopsis
           <textarea name="overview" defaultValue={t.overview ?? ""} rows={5} /></label>

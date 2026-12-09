@@ -4,12 +4,13 @@ import { and, count, eq, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
+import { CATEGORIES, type Category } from "@/db/schema";
 import {
   ADMIN_PATH, audit, clientIp, endAdminSession, loginBlocked, loginFailed, loginOk,
   requireAdmin, startAdminSession,
 } from "@/lib/admin-auth";
 import { verifyPassword } from "@/lib/password";
-import { parseImport, parseReleaseDate, type ImportResult, type TitlePlan } from "@/lib/import";
+import { COUNTRY_BY_CATEGORY, parseImport, parseReleaseDate, splitCast, type ImportResult, type TitlePlan } from "@/lib/import";
 import { commitImport } from "@/lib/import-commit";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
@@ -22,6 +23,7 @@ import { grantMembership, revokeMembership } from "@/lib/membership";
 import { sendResetLink } from "@/lib/reset";
 import { isNull } from "drizzle-orm";
 import { SETTING_DEFAULTS, setSetting, type SettingKey } from "@/lib/settings";
+import { sendPushToUser } from "@/lib/push";
 import { GA4_RE, VERIFY_RE, getSeo, setSeo, verificationCode, type SeoKey } from "@/lib/seo";
 
 const MAX_FILE = 8 * 1024 * 1024;
@@ -129,10 +131,15 @@ export async function saveTitle(formData: FormData) {
   const releaseDate = rd ? parseReleaseDate(rd) : null;
   if (rd && !releaseDate) go(back, { err: "Tanggal rilis tidak valid." });
 
+  const category = str(formData, "category") || t.category;
+  if (!(CATEGORIES as readonly string[]).includes(category)) go(back, { err: "Kategori tidak valid." });
+  if (t.type === "series" && category.startsWith("Film ")) go(back, { err: "Serial tidak bisa dipindahkan ke kategori Film. Pilih kategori serial." });
+
   const set: Partial<typeof schema.titles.$inferInsert> = {
     title, year,
+    ...(category !== t.category ? { category: category as Category, country: COUNTRY_BY_CATEGORY[category as Category] ?? t.country } : {}),
     director: str(formData, "director") || null,
-    cast: str(formData, "cast").split(",").map((x) => x.trim()).filter(Boolean),
+    cast: splitCast(str(formData, "cast")),
     overview: str(formData, "overview") || null,
     status: status as "draft" | "published" | "hidden",
     releaseDate,
@@ -151,10 +158,10 @@ export async function saveTitle(formData: FormData) {
   try {
     await db.update(schema.titles).set(set).where(eq(schema.titles.id, id));
   } catch {
-    go(back, { err: "Gagal menyimpan. Kombinasi judul, tahun, dan kategori sudah dipakai judul lain." });
+    go(back, { err: "Gagal menyimpan. Kombinasi judul, tahun, dan kategori sudah dipakai judul lain (hapus salah satunya bila itu duplikat)." });
   }
-  await audit(admin.id, `Mengubah judul ${t.title}${title !== t.title ? ` menjadi ${title}` : ""}, status ${status}`, "title", id,
-    { title: t.title, year: t.year, status: t.status }, { title, year, status });
+  await audit(admin.id, `Mengubah judul ${t.title}${title !== t.title ? ` menjadi ${title}` : ""}, status ${status}${category !== t.category ? `, kategori ${t.category} menjadi ${category}` : ""}`, "title", id,
+    { title: t.title, year: t.year, status: t.status, category: t.category }, { title, year, status, category });
   refresh();
   go(back, { ok: "Perubahan disimpan." });
 }
@@ -331,6 +338,38 @@ export async function grantUser(fd: FormData) {
   if ("error" in r) go(back, { err: r.error });
   await audit(admin.id, `Memberi ${label} ke ${u.email} (alasan: ${reason})`, "user", u.id, null, { endsAt: r.endsAt, lifetime: days === null });
   go(back, { ok: days === null ? `${label} diberikan.` : `${label} diberikan, berlaku sampai ${r.endsAt!.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" })} WIB.` });
+}
+
+/** Beri langganan gratis ke banyak pengguna sekaligus (satu email per baris). Hasil dirangkum per email. */
+export async function grantFreeBulk(fd: FormData) {
+  const admin = await requireAdmin();
+  const back = `${ADMIN_PATH}/pengguna/gratis`;
+  const emails = Array.from(new Set(str(fd, "emails").toLowerCase().split(/[\s,;]+/).filter(Boolean)));
+  if (!emails.length) go(back, { err: "Isi minimal satu email." });
+  if (emails.length > 100) go(back, { err: "Maksimal 100 email sekaligus." });
+  const pick = str(fd, "dur");
+  let days: number | null, label: string;
+  if (pick === "lifetime") { days = null; label = "Premium Lifetime"; }
+  else {
+    days = pick === "custom" ? parseInt(str(fd, "days"), 10) : parseInt(pick, 10);
+    if (!(days >= 1 && days <= 3650)) go(back, { err: "Jumlah hari harus 1 sampai 3650." });
+    label = `Premium ${days} hari`;
+  }
+  const note = str(fd, "note").slice(0, 150) || "Langganan gratis dari admin";
+  const done: string[] = [], failed: string[] = [];
+  for (const email of emails) {
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
+    if (!u) { failed.push(`${email} (tidak terdaftar)`); continue; }
+    const r = await grantMembership({ userId: u.id, days, source: "manual", note: `Gratis, ${label}: ${note}` });
+    if ("error" in r) { failed.push(`${email} (${r.error})`); continue; }
+    done.push(email);
+    await audit(admin.id, `Memberi ${label} gratis ke ${u.email} (${note})`, "user", u.id, null, { endsAt: r.endsAt, lifetime: days === null });
+    await sendPushToUser(u.id, { title: "Kamu mendapat Premium gratis", body: `${label} sudah aktif di akunmu. Selamat menonton!`, url: "/akun", tag: "premium-gratis" }).catch(() => {});
+  }
+  if (done.length) refresh();
+  const msg = `${done.length} akun mendapat ${label}.`;
+  const bad = failed.length ? ` Gagal ${failed.length}: ${failed.join("; ")}`.slice(0, 600) : "";
+  go(back, failed.length && !done.length ? { err: `Tidak ada yang berhasil.${bad}` } : { ok: msg + bad });
 }
 
 export async function revokeUser(fd: FormData) {

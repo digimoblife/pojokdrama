@@ -192,3 +192,18 @@ test("kategori Running Man dikenali dan berupa serial", () => {
   assert.equal(r.titles[0].category, "Running Man");
   assert.equal(r.titles[0].type, "series");
 });
+
+test("kategori dipisah titik koma (;) dikenali seperti |", () => {
+  const r = parseImport(`${H}\nE,2023,"Drama China; Fantasy; mystery; Wuxia",1,${u("e1")},${u("e1b")}`, "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.equal(r.titles[0].category, "Drama China");
+  assert.deepEqual(r.titles[0].tags, ["Fantasy", "mystery", "Wuxia"]);
+});
+
+test("pemeran dipisah titik koma dipecah per orang", () => {
+  const r = parseImport(`judul,tahun,kategori,pemeran,url_video_480\nF,2023,Drama China,"Peng Yu Chang - Zhang Chu Lan; Neo Hou - Wang Ye",${u("f")}`, "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.deepEqual(r.titles[0].cast, ["Peng Yu Chang - Zhang Chu Lan", "Neo Hou - Wang Ye"]);
+});
