@@ -2,15 +2,17 @@ import { cache } from "react";
 import { like } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { SITE_NAME } from "./config";
+import { categoryLabel } from "./seo-text";
 
 /* Pengaturan SEO yang diubah dari admin (tabel settings, kunci "seo.*"). */
 export const SEO_DEFAULTS = {
   "seo.home_title": `${SITE_NAME} - Nonton Drama dan Film Sub Indo`,
   "seo.home_description": "Nonton drama Korea, China, Jepang, Thailand, film, variety show, dan web drama sub indo di PojokDrama.",
-  /** Pola judul artikel. Variabel: {judul} {tahun} {kategori} {jenis} */
-  "seo.title_pattern": "Nonton {judul} ({tahun}) Sub Indo",
+  /** Pola judul artikel. Variabel: {judul} {tahun} {kategori} {jenis} {label}.
+      {label} = label kategori singkat ("Drakor", "Drama China"); dilepas otomatis bila title terlalu panjang. */
+  "seo.title_pattern": "Nonton {label} {judul} ({tahun}) Sub Indo",
   /** Deskripsi artikel bila sinopsis kosong. Variabel sama dengan pola judul. */
-  "seo.desc_pattern": "Nonton {judul} ({tahun}) sub indo. {kategori} lengkap dengan sinopsis, pemeran, dan daftar episode di PojokDrama.",
+  "seo.desc_pattern": "Nonton {judul} ({tahun}) sub indo di PojokDrama. Simak sinopsis, pemeran, dan detail {kategori} ini sebelum menonton.",
   /** Google Analytics 4, format G-XXXXXXX. Kosong = tidak dipasang. */
   "seo.ga4_id": "",
   /** Kode verifikasi Google Search Console (isi atribut content meta google-site-verification). */
@@ -33,14 +35,14 @@ export async function setSeo(key: SeoKey, value: string) {
 }
 
 type T = { title: string; year: number; category: string; type: "film" | "series" };
-export function fillPattern(pattern: string, t: T) {
+export function fillPattern(pattern: string, t: T, label = categoryLabel(t.category)) {
   return pattern
-    .replaceAll("{judul}", t.title).replaceAll("{tahun}", String(t.year))
+    .replaceAll("{label}", label).replaceAll("{judul}", t.title).replaceAll("{tahun}", String(t.year))
     .replaceAll("{kategori}", t.category).replaceAll("{jenis}", t.type === "film" ? "Film" : "Serial")
     .replace(/\s+/g, " ").trim();
 }
 
-export { clip, looksCut, metaDescription, tidyOverview } from "./seo-text";
+export { categoryLabel, cleanSynopsis, clip, descLead, looksCut, metaDescription, tidyOverview, titleDescription, titleTag } from "./seo-text";
 
 /** Ambil isi content dari tag meta yang ditempel utuh, atau pakai teksnya apa adanya. */
 export function verificationCode(input: string) {

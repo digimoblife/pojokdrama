@@ -75,3 +75,36 @@ test("genreList: huruf pertama kapital, tahun dan duplikat dibuang", async () =>
   const { genreList } = await import("../src/lib/title-about");
   assert.deepEqual(genreList(["Action", "crime", "2016", "BL", "crime"]), ["Action", "Crime", "BL"]);
 });
+
+import { categoryLabel, cleanSynopsis, descLead, titleDescription, titleTag } from "../src/lib/seo-text";
+
+test("cleanSynopsis: buang promosi situs sumber di awal sinopsis", () => {
+  assert.equal(cleanSynopsis("Link Nonton Drama Korea On the Way to the Airport Full Episode Subtitle Indonesia. Drama Korea On the Way to the Airport berkisah tentang pertemuan tak terduga."),
+    "Drama Korea On the Way to the Airport berkisah tentang pertemuan tak terduga.");
+  assert.equal(cleanSynopsis("Nonton Variety Show Running Man Episode 348 Sub Indo, Running Man 348 adalah episode dari variety show populer Korea."),
+    "Running Man 348 adalah episode dari variety show populer Korea.");
+  assert.equal(cleanSynopsis('Destined" disutradarai oleh Yin Tao.'), '"Destined" disutradarai oleh Yin Tao.');
+  assert.equal(cleanSynopsis("Seorang detektif nonton film sub indo bersama istrinya."), "Seorang detektif nonton film sub indo bersama istrinya.");
+});
+
+test("descLead dan titleDescription: keyword di depan, sinopsis utuh di belakang", () => {
+  const healer = { title: "Healer", year: 2014, category: "Drama Korea", type: "series" as const, seriesState: "complete" as const, totalEpisodes: 20 };
+  assert.equal(descLead(healer), "Nonton Drama Korea Healer (2014) sub indo, 20 episode, tamat.");
+  assert.equal(descLead({ title: "Running Man Episode 348", year: 2017, category: "Running Man", type: "series", episodeCount: 1 }), "Nonton Running Man Episode 348 (2017) sub indo.");
+  assert.equal(descLead({ title: "Kopi Pertama", year: 2026, category: "Film Korea", type: "film", runtimeMinutes: 104 }), "Nonton Film Korea Kopi Pertama (2026) sub indo, 104 menit.");
+  const d = titleDescription(healer, "Seorang kurir malam menerima tugas misterius. Ia bertemu seorang wartawan muda yang mencari kebenaran tentang masa lalu orang tuanya di kota besar.", FB);
+  assert.equal(d, "Nonton Drama Korea Healer (2014) sub indo, 20 episode, tamat. Seorang kurir malam menerima tugas misterius.");
+  const long = titleDescription(healer, "Seorang kurir malam yang dikenal sebagai Healer menerima tugas misterius dari peretas legendaris yang membawanya bertemu seorang wartawan muda yang mencari kebenaran.", FB);
+  assert.ok(long.length <= 160 && long.endsWith("…") && long.startsWith("Nonton Drama Korea Healer"));
+  assert.equal(titleDescription(healer, "", FB), "Nonton Drama Korea Healer (2014) sub indo, 20 episode, tamat. Drama Korea lengkap dengan sinopsis, pemeran, dan daftar episode di PojokDrama.");
+  assert.equal(titleDescription({ title: "Alone", year: 2016, category: "Film Korea", type: "film" }, "Film Korea Alone (2016) Berkisah tentang seorang pria yang terjebak.", FB),
+    "Nonton Film Korea Alone (2016) sub indo. Alone berkisah tentang seorang pria yang terjebak.");
+});
+
+test("titleTag: label kategori dilepas bila title terlalu panjang", () => {
+  const fill = (p: string, label: string, title: string) => p.replace("{label}", label).replace("{judul}", title).replace(/\s+/g, " ").trim();
+  const p = "Nonton {label} {judul} Sub Indo";
+  assert.equal(titleTag(p, (q, l) => fill(q, l, "Healer (2014)"), categoryLabel("Drama Korea")), "Nonton Drakor Healer (2014) Sub Indo");
+  assert.equal(titleTag(p, (q, l) => fill(q, l, "My Wife's Having an Affair this Week (2016)"), categoryLabel("Drama Korea")), "Nonton My Wife's Having an Affair this Week (2016) Sub Indo");
+  assert.equal(categoryLabel("Running Man"), "");
+});

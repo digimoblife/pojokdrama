@@ -32,6 +32,8 @@ export function cleanTitle(raw: string, year: number): string {
     t = next;
   }
   t = t.replace(/\b([A-Za-z]{2,}) s\b(?=\s|$)/g, "$1's");
+  // Penamaan episode Running Man diseragamkan: "Running Man 345" → "Running Man Episode 345" (kueri: "running man episode 345").
+  t = t.replace(/^Running Man (?:Eps?\.?\s*)?(\d+)$/i, "Running Man Episode $1");
   return t || orig;
 }
 

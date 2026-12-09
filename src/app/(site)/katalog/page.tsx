@@ -6,6 +6,7 @@ import { Poster } from "@/components/Poster";
 import { CatalogChips } from "@/components/CatalogChips";
 import { Pager } from "@/components/Pager";
 import { catalogFacets, isCategory, listTitles } from "@/lib/titles";
+import { catalogCopy } from "@/lib/catalog-copy";
 
 type SP = { kategori?: string; q?: string; tipe?: string; status?: string; tahun?: string; genre?: string; page?: string };
 type Props = { searchParams: Promise<SP> };
@@ -27,9 +28,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const page = pageOf(rawPage);
   const cat = isCategory(kategori) ? kategori : undefined;
   const suffix = page > 1 ? ` - Halaman ${page}` : "";
+  const copy = catalogCopy(cat);
   return {
-    title: (cat ? `Nonton ${cat} Sub Indo` : "Semua Judul") + suffix,
-    description: (cat ? `Daftar ${cat} sub indo terbaru di PojokDrama, lengkap dengan sinopsis dan daftar episode.` : "Semua drama, film, dan variety show sub indo di PojokDrama.") + (page > 1 ? ` Halaman ${page}.` : ""),
+    title: copy.title + suffix,
+    description: copy.description + (page > 1 ? ` Halaman ${page}.` : ""),
     // Tiap halaman kanonik ke dirinya sendiri (bukan ke halaman 1), supaya judul di halaman berikutnya tetap ditemukan.
     alternates: { canonical: catalogHref({ kategori: cat }, page) },
     // Hasil pencarian tidak diindeks (halaman tipis dan tak terbatas jumlahnya), tetapi tautannya tetap diikuti.
@@ -48,11 +50,13 @@ export default async function Katalog({ searchParams }: Props) {
   const page = pageOf(sp.page);
   const [list, facets] = await Promise.all([listTitles({ category, q, tipe, status, tahun, genre, page }), catalogFacets()]);
   if (page > list.pages) notFound();
+  const copy = catalogCopy(category);
   const clean: SP = { kategori: category, q, tipe, status, tahun: tahun ? String(tahun) : undefined, genre };
   return (
     <div className="container">
       <div className="crumbs"><Link href="/">Beranda</Link> / Katalog{category ? ` / ${category}` : ""}{page > 1 ? ` / Halaman ${page}` : ""}</div>
-      <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-.02em" }}>{category ?? "Semua judul"}{page > 1 ? <span className="mu" style={{ fontWeight: 600, fontSize: 18 }}> · Halaman {page}</span> : null}</h1>
+      <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-.02em" }}>{copy.h1}{page > 1 ? <span className="mu" style={{ fontWeight: 600, fontSize: 18 }}> · Halaman {page}</span> : null}</h1>
+      {page === 1 && !q && <p className="mu" style={{ marginTop: 4, marginBottom: 12, maxWidth: 720 }}>{copy.intro}</p>}
       <CatalogFilter category={category} q={q} count={list.total} />
       <CatalogChips sel={clean} years={facets.years} genres={facets.genres} />
       {q && (

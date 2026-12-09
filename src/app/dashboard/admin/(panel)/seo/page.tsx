@@ -75,14 +75,14 @@ export default async function SeoPage({ searchParams }: { searchParams: SP }) {
             <label className="fr">Judul beranda <input className="fi" name="home_title" defaultValue={seo["seo.home_title"]} maxLength={70} required />
               <small>Disarankan maksimal 60 karakter.</small></label>
             <label className="fr">Pola judul artikel <input className="fi" name="title_pattern" defaultValue={seo["seo.title_pattern"]} maxLength={70} required />
-              <small>Variabel: {"{judul}"} {"{tahun}"} {"{kategori}"} {"{jenis}"}. Contoh: “{fillPattern(seo["seo.title_pattern"], sample)} | PojokDrama”.</small></label>
+              <small>Variabel: {"{judul}"} {"{tahun}"} {"{kategori}"} {"{jenis}"} {"{label}"} (label kategori singkat, misalnya Drakor; dilepas bila title lebih dari 62 karakter). Contoh: “{fillPattern(seo["seo.title_pattern"], sample)} | PojokDrama”.</small></label>
           </div>
           <label className="fr" style={{ marginTop: 14 }}>Deskripsi beranda
             <textarea name="home_description" defaultValue={seo["seo.home_description"]} rows={2} maxLength={300} required />
             <small>Disarankan 120 sampai 155 karakter.</small></label>
           <label className="fr" style={{ marginTop: 14 }}>Deskripsi artikel bila sinopsis kosong
             <textarea name="desc_pattern" defaultValue={seo["seo.desc_pattern"]} rows={2} maxLength={300} required />
-            <small>Artikel yang punya sinopsis memakai sinopsisnya (dipotong sekitar 155 karakter). Contoh: “{fillPattern(seo["seo.desc_pattern"], sample)}”.</small></label>
+            <small>Deskripsi artikel selalu diawali “Nonton {"{kategori} {judul} ({tahun})"} sub indo” dan jumlah episode, lalu sinopsis. Kalimat pola ini (setelah kalimat pertama) dipakai bila sinopsis kosong. Contoh: “{fillPattern(seo["seo.desc_pattern"], sample)}”.</small></label>
         </div>
         <button className="btn pri" type="submit">Simpan pengaturan SEO</button>
       </form>

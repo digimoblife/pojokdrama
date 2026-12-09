@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTitle, posterSrc } from "./titles";
-import { fillPattern, getSeo, metaDescription } from "./seo";
+import { categoryLabel, fillPattern, getSeo, titleDescription, titleTag } from "./seo";
 
 /** Metadata artikel (satu judul = satu artikel): judul dari pola admin, deskripsi dari sinopsis. */
 export async function titleMetadata(type: "film" | "series", slug: string): Promise<Metadata> {
@@ -8,8 +8,9 @@ export async function titleMetadata(type: "film" | "series", slug: string): Prom
   if (!d) return {};
   const t = d.title, seo = await getSeo();
   const vars = { title: t.title, year: t.year, category: t.category, type: t.type };
-  const title = fillPattern(seo["seo.title_pattern"], vars);
-  const description = metaDescription(t.overview, fillPattern(seo["seo.desc_pattern"], vars));
+  const title = titleTag(seo["seo.title_pattern"], (p, label) => fillPattern(p, vars, label), categoryLabel(t.category));
+  const description = titleDescription({ ...vars, seriesState: t.seriesState, totalEpisodes: t.totalEpisodes, episodeCount: d.episodes.length, runtimeMinutes: t.runtimeMinutes },
+    t.overview, fillPattern(seo["seo.desc_pattern"], vars));
   const url = `/${type}/${t.slug}`;
   const img = posterSrc(t.posterPath);
   return {
