@@ -16,6 +16,7 @@ export default async function ImportPage({ searchParams }: { searchParams: SP })
     <>
       <div className="pgh"><div><h1>Impor katalog</h1><p>Unggah CSV atau JSON. Anda akan melihat pratinjau sebelum apa pun disimpan.</p></div>
         <div className="tools">
+          <a className="btn gh" href={`${ADMIN_PATH}/katalog/impor/rapikan`}>Rapikan CSV</a>
           <a className="btn gh" href={`${ADMIN_PATH}/katalog/impor/templat?f=csv`}>Templat CSV</a>
           <a className="btn gh" href={`${ADMIN_PATH}/katalog/impor/templat?f=json`}>Templat JSON</a>
         </div></div>

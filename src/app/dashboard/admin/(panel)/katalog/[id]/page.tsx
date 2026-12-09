@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ADMIN_PATH, requireAdmin } from "@/lib/admin-auth";
 import { sourceRows } from "@/lib/admin-data";
-import { checkSources, savePoster, saveSources, saveTitle } from "../../../actions";
+import { checkSources, deleteEpisode, deleteTitle, savePoster, saveSources, saveTitle } from "../../../actions";
+import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { posterSrc } from "@/lib/titles";
 import { Flash, first, type SP } from "@/components/admin/Flash";
 import { Select } from "@/components/Select";
@@ -17,6 +18,7 @@ export default async function EditTitle({ params, searchParams }: { params: Prom
   const [t] = await db.select().from(schema.titles).where(eq(schema.titles.id, id)).limit(1);
   if (!t) notFound();
   const src = await sourceRows(id, t.type);
+  const eps = t.type === "series" ? await db.select({ number: schema.episodes.number }).from(schema.episodes).where(eq(schema.episodes.titleId, id)).orderBy(schema.episodes.number) : [];
   const when = (d: Date | null) => d ? d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jakarta" }) : "";
 
   return (
@@ -104,6 +106,33 @@ export default async function EditTitle({ params, searchParams }: { params: Prom
           {src.length > 0 && <div style={{ marginTop: 14 }}><button className="btn pri" type="submit">Simpan URL</button></div>}
         </form>
       </div>
+
+      {t.type === "series" && (
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>Episode ({eps.length})</h2>
+          <p className="mu2" style={{ margin: "0 0 10px" }}>Hapus satu episode beserta URL videonya. Tidak bisa dibatalkan; impor ulang bila perlu mengembalikannya.</p>
+          {eps.length === 0 ? <p className="mu2">Belum ada episode.</p> : (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {eps.map((e) => (
+                <form key={e.number} action={deleteEpisode} style={{ display: "inline-flex", alignItems: "center", gap: 4, border: "1px solid var(--bd)", borderRadius: 10, padding: "4px 4px 4px 12px" }}>
+                  <input type="hidden" name="id" value={t.id} /><input type="hidden" name="number" value={e.number} />
+                  <b>Eps {e.number}</b>
+                  <ConfirmButton className="btn gh" title={`Hapus episode ${e.number}`} message={`Hapus episode ${e.number} dari "${t.title}"? Tidak bisa dibatalkan.`}>Hapus</ConfirmButton>
+                </form>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <form action={deleteTitle} className="card" style={{ marginTop: 18, borderColor: "var(--dt, #dc2626)" }}>
+        <input type="hidden" name="id" value={t.id} />
+        <h2 style={{ color: "var(--dt, #dc2626)" }}>Hapus judul</h2>
+        <p className="mu2" style={{ margin: "0 0 12px" }}>
+          Menghapus {t.type === "film" ? "film" : `serial beserta ${eps.length} episode`}, URL video, favorit, riwayat tonton, dan poster. Tidak bisa dibatalkan. Bila hanya ingin menyembunyikan dari situs, ubah Status menjadi Draft atau Disembunyikan.
+        </p>
+        <ConfirmButton className="btn pri" message={`Hapus "${t.title}" secara permanen? Semua data terkait ikut terhapus dan tidak bisa dikembalikan.`}>Hapus judul ini</ConfirmButton>
+      </form>
     </>
   );
 }

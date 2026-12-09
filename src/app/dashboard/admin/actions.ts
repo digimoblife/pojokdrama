@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, count, eq, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
@@ -11,7 +11,9 @@ import {
 import { verifyPassword } from "@/lib/password";
 import { parseImport, parseReleaseDate, type ImportResult, type TitlePlan } from "@/lib/import";
 import { commitImport } from "@/lib/import-commit";
-import { processTitlePoster, runPosterQueue } from "@/lib/posters";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
+import { POSTER_FILE, posterDir, processTitlePoster, runPosterQueue } from "@/lib/posters";
 import { checkVideoUrl } from "@/lib/url-check";
 import { sourceRows } from "@/lib/admin-data";
 import { apiKeyPrefix, credOf, getPaymentMode, loadCreds, problemOf, saveCred, setPaymentMode, WEBHOOK_PREFIX, type Mode } from "@/lib/payment-config";
@@ -201,6 +203,41 @@ export async function checkSources(formData: FormData) {
   }
   await audit(admin.id, `Cek URL video ${t.title}: ${ok} OK, ${bad} bermasalah`, "title", id);
   go(back, bad ? { err: `${bad} URL bermasalah, ${ok} OK.` } : { ok: `${ok} URL terbaca (200, video).` });
+}
+
+/** Hapus judul beserta episode, sumber video, favorit, dan riwayat tonton. Tidak bisa dibatalkan. */
+export async function deleteTitle(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = parseInt(str(formData, "id"), 10);
+  const [t] = await db.select().from(schema.titles).where(eq(schema.titles.id, id)).limit(1);
+  if (!t) go(`${ADMIN_PATH}/katalog`, { err: "Judul tidak ditemukan." });
+  const [{ n }] = await db.select({ n: count() }).from(schema.episodes).where(eq(schema.episodes.titleId, id));
+  await db.transaction(async (tx) => {
+    // Sesi putar tidak ikut terhapus otomatis (tanpa cascade pada titleId), jadi dihapus lebih dulu.
+    await tx.delete(schema.playSessions).where(eq(schema.playSessions.titleId, id));
+    await tx.delete(schema.titles).where(eq(schema.titles.id, id));
+  });
+  if (t.posterPath && POSTER_FILE.test(t.posterPath)) await unlink(path.join(posterDir(), t.posterPath)).catch(() => {});
+  await audit(admin.id, `Menghapus judul ${t.title} (${t.year}, ${t.category}${t.type === "series" ? `, ${n} episode` : ""})`, "title", id,
+    { title: t.title, year: t.year, category: t.category, status: t.status }, null);
+  refresh();
+  go(`${ADMIN_PATH}/katalog`, { ok: `Judul "${t.title}" dihapus.` });
+}
+
+/** Hapus satu episode (dan URL videonya). Judul dan episode lain tidak berubah. */
+export async function deleteEpisode(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = parseInt(str(formData, "id"), 10), number = parseInt(str(formData, "number"), 10);
+  const back = `${ADMIN_PATH}/katalog/${id}`;
+  const [t] = await db.select().from(schema.titles).where(eq(schema.titles.id, id)).limit(1);
+  if (!t) go(`${ADMIN_PATH}/katalog`, { err: "Judul tidak ditemukan." });
+  if (t.type !== "series") go(back, { err: "Film tidak punya episode. Hapus filmnya dari bagian Hapus judul." });
+  const e = schema.episodes;
+  const gone = await db.delete(e).where(and(eq(e.titleId, id), eq(e.number, number))).returning({ id: e.id });
+  if (!gone.length) go(back, { err: `Episode ${number} tidak ditemukan.` });
+  await audit(admin.id, `Menghapus episode ${number} dari ${t.title}`, "title", id, { episode: number }, null);
+  refresh();
+  go(back, { ok: `Episode ${number} dihapus.` });
 }
 
 /* ---------- paket dan pengaturan ---------- */
