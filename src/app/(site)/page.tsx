@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
+import { SITE_NAME, SITE_URL } from "@/lib/config";
+import { Icon } from "@/components/Icon";
+import { Poster, Row } from "@/components/Poster";
+import { byCategory, featuredSeries, latestTitles, titleHref } from "@/lib/titles";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const site = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: SITE_URL, inLanguage: "id-ID",
+      potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/katalog?q={search_term_string}`, "query-input": "required name=search_term_string" },
+    },
+    { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/icon.svg` },
+  ],
+};
+
+export default async function Home() {
+  const [feat, latest, kor, chn, vs, rm, fk] = await Promise.all([
+    featuredSeries(), latestTitles(14), byCategory("Drama Korea"), byCategory("Drama China"),
+    byCategory("Variety Show"), byCategory("Running Man"), byCategory("Film Korea"),
+  ]);
+  return (
+    <div className="container">
+      <JsonLd data={site} />
+      {feat && (
+        <section className="hero">
+          <div>
+            <div className="herotags">
+              {feat.card.isNew && <span className="badge b-pk">Baru tayang</span>}
+              {feat.card.seriesState === "ongoing" && (
+                <span className="badge b-ok">Ongoing · Eps {feat.card.releasedEpisodes} dari {feat.card.totalEpisodes}</span>
+              )}
+            </div>
+            <h1>Nonton {feat.card.title} sub indo</h1>
+            <p className="lead">{feat.overview}</p>
+            <div className="acts">
+              <Link className="btn pri lg" href={titleHref(feat.card, 1)}><Icon name="play" />Tonton sekarang</Link>
+              <Link className="btn gh lg" href={titleHref(feat.card)}>Detail</Link>
+            </div>
+          </div>
+          <div><Poster t={feat.card} /></div>
+        </section>
+      )}
+      <Row title="Baru Tayang" href="/katalog">{latest.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Drama Korea" href="/katalog?kategori=Drama%20Korea">{kor.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Drama China" href="/katalog?kategori=Drama%20China">{chn.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Variety Show" href="/katalog?kategori=Variety%20Show">{vs.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Running Man" href="/katalog?kategori=Running%20Man">{rm.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Film Korea" href="/katalog?kategori=Film%20Korea">{fk.map((t) => <Poster key={t.id} t={t} />)}</Row>
+    </div>
+  );
+}

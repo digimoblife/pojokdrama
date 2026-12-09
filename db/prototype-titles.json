@@ -1,0 +1,584 @@
+[
+ {
+  "id": 1,
+  "t": "Musim Semi di Gangnam",
+  "type": "series",
+  "cat": "Drama Korea",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Romcom",
+   "Drama"
+  ],
+  "eps": 16,
+  "rel": 16,
+  "st": "Tamat",
+  "h": 340,
+  "fresh": 0,
+  "s": "Seorang penulis naskah yang baru patah hati pindah ke apartemen kecil di Gangnam. Tetangga barunya ternyata editor yang dulu menolak naskahnya."
+ },
+ {
+  "id": 2,
+  "t": "Dokter Malam Hari",
+  "type": "series",
+  "cat": "Drama Korea",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Medis",
+   "Drama"
+  ],
+  "eps": 12,
+  "rel": 7,
+  "st": "Ongoing",
+  "h": 200,
+  "fresh": 1,
+  "s": "Di rumah sakit yang hanya menerima pasien setelah tengah malam, seorang dokter jaga harus memilih antara aturan dan nyawa."
+ },
+ {
+  "id": 3,
+  "t": "Pewaris Tahta Kedua",
+  "type": "series",
+  "cat": "Drama Korea",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Kolosal",
+   "Romansa"
+  ],
+  "eps": 20,
+  "rel": 20,
+  "st": "Tamat",
+  "h": 20,
+  "fresh": 0,
+  "s": "Pangeran kedua yang tidak pernah diharapkan menjadi raja menyamar sebagai pelukis istana untuk menyelidiki kematian kakaknya."
+ },
+ {
+  "id": 4,
+  "t": "Kontrak Cinta Direktur",
+  "type": "series",
+  "cat": "Drama Korea",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Romcom",
+   "Kantor"
+  ],
+  "eps": 16,
+  "rel": 9,
+  "st": "Ongoing",
+  "h": 320,
+  "fresh": 1,
+  "s": "Kontrak pacaran pura-pura selama tiga bulan demi menyelamatkan perusahaan keluarga. Masalahnya, salah satu mulai jatuh cinta sungguhan."
+ },
+ {
+  "id": 5,
+  "t": "Zona Merah",
+  "type": "series",
+  "cat": "Drama Korea",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Thriller",
+   "Aksi"
+  ],
+  "eps": 10,
+  "rel": 10,
+  "st": "Tamat",
+  "h": 260,
+  "fresh": 0,
+  "s": "Tim penyelamat bencana menemukan bahwa gempa di Busan bukan kejadian alam. Sepuluh episode penuh ketegangan."
+ },
+ {
+  "id": 6,
+  "t": "Sekolah Bayangan",
+  "type": "series",
+  "cat": "Drama Korea",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Misteri",
+   "Remaja"
+  ],
+  "eps": 12,
+  "rel": 12,
+  "st": "Tamat",
+  "h": 160,
+  "fresh": 0,
+  "s": "Murid pindahan menyadari bahwa satu kelas di sekolah barunya tidak pernah terdaftar. Semakin dicari, semakin banyak yang hilang."
+ },
+ {
+  "id": 7,
+  "t": "Surat untuk Eun-ju",
+  "type": "film",
+  "cat": "Film Korea",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Drama"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 118,
+  "st": "Film",
+  "h": 350,
+  "fresh": 0,
+  "s": "Seorang ayah menemukan tumpukan surat yang tidak pernah dikirim putrinya. Perjalanan kecil menyusuri kota yang mengubah cara ia mengenal anaknya."
+ },
+ {
+  "id": 8,
+  "t": "Hari Terakhir di Busan",
+  "type": "film",
+  "cat": "Film Korea",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Thriller"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 104,
+  "st": "Film",
+  "h": 230,
+  "fresh": 1,
+  "s": "Dua orang asing terjebak di terminal bus selama satu malam, dan satu di antaranya membawa rahasia yang sedang dicari polisi."
+ },
+ {
+  "id": 9,
+  "t": "Kopi Pertama",
+  "type": "film",
+  "cat": "Film Korea",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Romcom"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 96,
+  "st": "Film",
+  "h": 30,
+  "fresh": 1,
+  "s": "Barista yang selalu salah menulis nama pelanggan bertemu satu pelanggan yang selalu memesan di jam yang sama. Kisah cinta dalam secangkir kopi."
+ },
+ {
+  "id": 10,
+  "t": "Rumah di Atas Bukit",
+  "type": "film",
+  "cat": "Film Korea",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Horor"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 101,
+  "st": "Film",
+  "h": 290,
+  "fresh": 0,
+  "s": "Keluarga muda pindah ke rumah murah di atas bukit. Setiap malam, jumlah pintu di rumah itu bertambah satu."
+ },
+ {
+  "id": 11,
+  "t": "Pedang dan Bunga Plum",
+  "type": "series",
+  "cat": "Drama China",
+  "c": "China",
+  "y": 2025,
+  "g": [
+   "Kolosal",
+   "Aksi"
+  ],
+  "eps": 24,
+  "rel": 24,
+  "st": "Tamat",
+  "h": 48,
+  "fresh": 0,
+  "s": "Pendekar perempuan menyamar sebagai tabib untuk membongkar pengkhianatan di perguruan tempat ia dibesarkan."
+ },
+ {
+  "id": 12,
+  "t": "Kafe di Ujung Stasiun",
+  "type": "series",
+  "cat": "Drama Jepang",
+  "c": "Jepang",
+  "y": 2026,
+  "g": [
+   "Slice of life"
+  ],
+  "eps": 10,
+  "rel": 10,
+  "st": "Tamat",
+  "h": 175,
+  "fresh": 1,
+  "s": "Pemilik kafe kecil di stasiun sepi mengenal setiap pelanggannya lewat pesanan kopi mereka. Hangat dan pelan."
+ },
+ {
+  "id": 13,
+  "t": "Cinta di Chiang Mai",
+  "type": "series",
+  "cat": "Drama Thailand",
+  "c": "Thailand",
+  "y": 2026,
+  "g": [
+   "Romansa"
+  ],
+  "eps": 12,
+  "rel": 8,
+  "st": "Ongoing",
+  "h": 12,
+  "fresh": 1,
+  "s": "Fotografer asal Jakarta tersesat di Chiang Mai dan dibantu pemandu lokal yang menyimpan rahasia masa lalu."
+ },
+ {
+  "id": 14,
+  "t": "Liburan Tanpa Rencana",
+  "type": "series",
+  "cat": "Variety Show",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Variety",
+   "Komedi"
+  ],
+  "eps": 20,
+  "rel": 14,
+  "epmin": 90,
+  "st": "Ongoing",
+  "h": 95,
+  "fresh": 1,
+  "s": "Enam selebriti dilepas di kota asing tanpa jadwal, tanpa ponsel, dan hanya membawa satu koper. Siapa yang paling cepat menyerah?"
+ },
+ {
+  "id": 15,
+  "t": "Kantor Jam Sembilan Malam",
+  "type": "series",
+  "cat": "Web Drama",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Komedi",
+   "Kantor"
+  ],
+  "eps": 8,
+  "rel": 8,
+  "epmin": 10,
+  "st": "Tamat",
+  "h": 305,
+  "fresh": 0,
+  "s": "Delapan episode pendek tentang karyawan yang selalu lembur tepat ketika lampu kantor mulai berkedip aneh."
+ },
+ {
+  "id": 16,
+  "t": "Hujan di Kyoto",
+  "type": "film",
+  "cat": "Film Jepang",
+  "c": "Jepang",
+  "y": 2025,
+  "g": [
+   "Drama"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 110,
+  "st": "Film",
+  "h": 215,
+  "fresh": 0,
+  "s": "Dua saudara yang lama tidak bicara bertemu kembali di Kyoto untuk menjual rumah peninggalan ibu mereka."
+ },
+ {
+  "id": 17,
+  "t": "Malam di Bangkok",
+  "type": "film",
+  "cat": "Film Thailand",
+  "c": "Thailand",
+  "y": 2026,
+  "g": [
+   "Thriller"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 99,
+  "st": "Film",
+  "h": 70,
+  "fresh": 1,
+  "s": "Sopir tuk-tuk menerima penumpang terakhir malam itu dan baru sadar koper yang dibawanya dicari banyak orang."
+ },
+ {
+  "id": 18,
+  "t": "Layang-layang Terakhir",
+  "type": "film",
+  "cat": "Film China",
+  "c": "China",
+  "y": 2025,
+  "g": [
+   "Drama",
+   "Keluarga"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 112,
+  "st": "Film",
+  "h": 140,
+  "fresh": 0,
+  "s": "Seorang kakek membuat layang-layang terakhirnya untuk cucu yang akan pindah jauh. Kisah sederhana tentang perpisahan."
+ },
+ {
+  "id": 19,
+  "t": "Jejak Kuliner Seoul",
+  "type": "series",
+  "cat": "Lainnya",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Dokumenter"
+  ],
+  "eps": 6,
+  "rel": 6,
+  "epmin": 45,
+  "st": "Tamat",
+  "h": 25,
+  "fresh": 0,
+  "s": "Enam episode menyusuri pasar dan warung legendaris Seoul bersama juru masak yang sudah berjualan empat puluh tahun."
+ },
+ {
+  "id": 20,
+  "t": "Pesta Terakhir",
+  "type": "film",
+  "cat": "Film Korea",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Drama"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 107,
+  "st": "Film",
+  "h": 5,
+  "fresh": 1,
+  "s": "Reuni sahabat lama di rumah makan keluarga berubah menjadi malam pengakuan yang tertunda dua puluh tahun."
+ },
+ {
+  "id": 21,
+  "t": "Jalan Pulang",
+  "type": "film",
+  "cat": "Film Korea",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Keluarga",
+   "Drama"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 99,
+  "st": "Film",
+  "h": 120,
+  "fresh": 1,
+  "s": "Anak sulung pulang ke desa untuk pemakaman dan menemukan keluarga yang tak lagi sama."
+ },
+ {
+  "id": 22,
+  "t": "Lentera di Shanghai",
+  "type": "film",
+  "cat": "Film China",
+  "c": "China",
+  "y": 2026,
+  "g": [
+   "Romansa"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 106,
+  "st": "Film",
+  "h": 0,
+  "fresh": 1,
+  "s": "Dua penjual lentera di gang tua Shanghai bersaing menjelang festival, tanpa sadar saling jatuh hati."
+ },
+ {
+  "id": 23,
+  "t": "Musim Panas Kenji",
+  "type": "film",
+  "cat": "Film Jepang",
+  "c": "Jepang",
+  "y": 2026,
+  "g": [
+   "Slice of life"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 98,
+  "st": "Film",
+  "h": 190,
+  "fresh": 1,
+  "s": "Liburan musim panas terakhir seorang bocah di rumah kakeknya di tepi laut."
+ },
+ {
+  "id": 24,
+  "t": "Pantai Tanpa Nama",
+  "type": "film",
+  "cat": "Film Thailand",
+  "c": "Thailand",
+  "y": 2026,
+  "g": [
+   "Misteri"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 102,
+  "st": "Film",
+  "h": 150,
+  "fresh": 1,
+  "s": "Wisatawan menemukan pantai yang tidak ada di peta, dan penduduknya menolak mengaku sudah lama tinggal di sana."
+ },
+ {
+  "id": 25,
+  "t": "Detektif Pasar Malam",
+  "type": "film",
+  "cat": "Film Korea",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Komedi",
+   "Misteri"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 103,
+  "st": "Film",
+  "h": 60,
+  "fresh": 1,
+  "s": "Penjual odeng yang hobi menebak kasus membantu polisi mengungkap pencurian di pasar malam."
+ },
+ {
+  "id": 26,
+  "t": "Sepeda Tua Ayah",
+  "type": "film",
+  "cat": "Film Jepang",
+  "c": "Jepang",
+  "y": 2025,
+  "g": [
+   "Drama"
+  ],
+  "eps": 1,
+  "rel": 1,
+  "min": 109,
+  "st": "Film",
+  "h": 205,
+  "fresh": 1,
+  "s": "Sebuah sepeda tua membawa seorang anak menelusuri rute kerja ayahnya yang selama ini tidak ia ketahui."
+ },
+ {
+  "id": 27,
+  "t": "Istana Salju",
+  "type": "series",
+  "cat": "Drama China",
+  "c": "China",
+  "y": 2026,
+  "g": [
+   "Kolosal",
+   "Romansa"
+  ],
+  "eps": 30,
+  "rel": 18,
+  "st": "Ongoing",
+  "h": 195,
+  "fresh": 1,
+  "s": "Putri dari utara dikirim ke istana selatan sebagai jaminan damai, dan belajar bahwa perdamaian punya harga."
+ },
+ {
+  "id": 28,
+  "t": "Pengacara Muda Beijing",
+  "type": "series",
+  "cat": "Drama China",
+  "c": "China",
+  "y": 2025,
+  "g": [
+   "Hukum",
+   "Drama"
+  ],
+  "eps": 24,
+  "rel": 24,
+  "st": "Tamat",
+  "h": 215,
+  "fresh": 0,
+  "s": "Pengacara pemula menangani kasus warisan yang melibatkan keluarga paling berpengaruh di kotanya."
+ },
+ {
+  "id": 29,
+  "t": "Toko Teh di Kaki Gunung",
+  "type": "series",
+  "cat": "Drama China",
+  "c": "China",
+  "y": 2025,
+  "g": [
+   "Slice of life",
+   "Romansa"
+  ],
+  "eps": 20,
+  "rel": 20,
+  "st": "Tamat",
+  "h": 100,
+  "fresh": 0,
+  "s": "Pewaris toko teh keluarga kembali dari kota besar dan harus memilih antara mimpi lama dan warisan."
+ },
+ {
+  "id": 30,
+  "t": "Dapur Rahasia Selebriti",
+  "type": "series",
+  "cat": "Variety Show",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Variety",
+   "Kuliner"
+  ],
+  "eps": 16,
+  "rel": 16,
+  "epmin": 80,
+  "st": "Tamat",
+  "h": 40,
+  "fresh": 0,
+  "s": "Para selebriti saling menantang memasak dengan bahan dari kulkas pesaing."
+ },
+ {
+  "id": 31,
+  "t": "Misi Tanpa Peta",
+  "type": "series",
+  "cat": "Variety Show",
+  "c": "Korea Selatan",
+  "y": 2026,
+  "g": [
+   "Variety",
+   "Petualangan"
+  ],
+  "eps": 24,
+  "rel": 20,
+  "epmin": 85,
+  "st": "Ongoing",
+  "h": 130,
+  "fresh": 1,
+  "s": "Tim berisi lima orang harus mencapai garis akhir di kota asing hanya dengan petunjuk dari warga setempat."
+ },
+ {
+  "id": 32,
+  "t": "Kuis Tengah Malam",
+  "type": "series",
+  "cat": "Variety Show",
+  "c": "Korea Selatan",
+  "y": 2025,
+  "g": [
+   "Variety",
+   "Kuis"
+  ],
+  "eps": 30,
+  "rel": 30,
+  "epmin": 70,
+  "st": "Tamat",
+  "h": 270,
+  "fresh": 0,
+  "s": "Kuis larut malam dengan hadiah yang semakin aneh setiap episodenya."
+ }
+]

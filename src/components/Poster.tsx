@@ -1,0 +1,38 @@
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { posterSub, titleHref, type TitleCard } from "@/lib/titles";
+
+export function Poster({ t, rank, ep }: { t: TitleCard; rank?: number; ep?: number }) {
+  return (
+    <Link className="poster" href={titleHref(t, ep)} style={{ "--h": t.hue } as CSSProperties}>
+      <div className={`pimg${t.poster ? " has" : ""}`}>
+        {t.poster
+          // eslint-disable-next-line @next/next/no-img-element -- sudah WebP 400x600 dari server kita
+          ? <img src={t.poster} alt={`Poster ${t.title}`} loading="lazy" decoding="async" width={400} height={600} />
+          : <span className="big" aria-hidden="true">{t.title.charAt(0)}</span>}
+        <div className="ptag">
+          {t.type === "film" && <span className="badge b-neu">Film</span>}
+          {t.type === "series" && t.seriesState === "ongoing" && <span className="badge b-ok">Ongoing</span>}
+          {t.isNew && <span className="badge b-pk">Baru</span>}
+        </div>
+        {rank ? <span className="rank">#{rank}</span> : null}
+        {!t.poster && <span className="nm">{t.title}</span>}
+      </div>
+      <div className="pmeta"><h3>{t.title}</h3><p>{posterSub(t)}</p></div>
+    </Link>
+  );
+}
+
+export function Row({ title, href, children }: { title: string; href?: string; children: ReactNode }) {
+  // Baris tanpa judul (mis. kategori yang belum punya isi) tidak ditampilkan.
+  if (Array.isArray(children) && children.length === 0) return null;
+  return (
+    <section className="row">
+      <div className="rowhead">
+        <h2>{title}</h2>
+        {href && <Link href={href}>Lihat semua</Link>}
+      </div>
+      <div className="scroller">{children}</div>
+    </section>
+  );
+}

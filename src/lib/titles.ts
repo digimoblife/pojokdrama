@@ -1,0 +1,142 @@
+import { cache } from "react";
+import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { CATEGORIES, type Category } from "@/db/schema";
+
+const { titles, episodes } = schema;
+
+export type TitleCard = {
+  id: number;
+  slug: string;
+  type: "film" | "series";
+  title: string;
+  year: number;
+  category: Category;
+  hue: number;
+  /** URL poster WebP di server kita, null = pakai poster pengganti berwarna. */
+  poster: string | null;
+  runtimeMinutes: number | null;
+  seriesState: "ongoing" | "complete" | null;
+  totalEpisodes: number | null;
+  releasedEpisodes: number;
+  isNew: boolean;
+};
+
+const NEW_DAYS = 14;
+
+export const posterSrc = (p: string | null | undefined) => (p ? `/poster/${p}` : null);
+
+export function titleHref(t: { type: "film" | "series"; slug: string }, ep?: number) {
+  return `/${t.type}/${t.slug}${ep && t.type === "series" ? `?ep=${ep}` : ""}`;
+}
+
+type Row = typeof titles.$inferSelect & { released: number };
+
+/** Label "Baru": 14 hari sejak tanggal rilis (bila ada di berkas impor), selain itu sejak terbit di situs. */
+function isNewTitle(r: { releaseDate: string | null; publishedAt: Date | null }) {
+  const ref = r.releaseDate ? new Date(`${r.releaseDate}T00:00:00+07:00`) : r.publishedAt;
+  return !!ref && Date.now() - ref.getTime() < NEW_DAYS * 86400e3;
+}
+
+/** Urutan umum (kategori, katalog, serial unggulan, judul terkait): terakhir terbit di situs lebih dulu. */
+const newestFirst = [desc(titles.publishedAt), desc(titles.id)];
+
+/** Khusus "Baru Tayang": judul bertanggal rilis lebih dulu (rilis terbaru di depan), lalu judul tanpa
+    tanggal rilis menurut waktu terbit di situs. */
+const releasedFirst = [sql`${titles.releaseDate} desc nulls last`, ...newestFirst];
+
+function toCard(r: Row): TitleCard {
+  return {
+    id: r.id, slug: r.slug, type: r.type, title: r.title, year: r.year, category: r.category,
+    hue: r.posterHue ?? (r.id * 47) % 360,
+    poster: posterSrc(r.posterPath),
+    runtimeMinutes: r.runtimeMinutes, seriesState: r.seriesState, totalEpisodes: r.totalEpisodes,
+    releasedEpisodes: Number(r.released),
+    isNew: isNewTitle(r),
+  };
+}
+
+// Kolom harus dikualifikasi manual: di dalam subquery, ${titles.id} tercetak sebagai "id" dan merujuk ke episodes.id.
+const releasedSql = sql<number>`(select count(*)::int from episodes e where e.title_id = "titles"."id")`.as("released");
+const published = eq(titles.status, "published");
+
+async function select(where: ReturnType<typeof and> | undefined, order: ReturnType<typeof desc>[], limit?: number) {
+  const q = db.select({ t: titles, released: releasedSql }).from(titles).where(where).orderBy(...order);
+  const rows = await (limit ? q.limit(limit) : q);
+  return rows.map((r) => toCard({ ...r.t, released: r.released }));
+}
+
+/** Judul terbaru semua jenis (film, serial, variety) untuk baris "Baru Tayang" di beranda. */
+export const latestTitles = (n = 14) => select(published, releasedFirst, n);
+export const latestFilms = (n = 14) => select(and(published, eq(titles.type, "film")), newestFirst, n);
+export const latestSeries = (n = 14) => select(and(published, eq(titles.type, "series")), newestFirst, n);
+export const byCategory = (c: Category, n = 14) => select(and(published, eq(titles.category, c)), newestFirst, n);
+
+export async function featuredSeries() {
+  const [r] = await db.select({ t: titles, released: releasedSql }).from(titles)
+    .where(and(published, eq(titles.type, "series")))
+    .orderBy(sql`(${titles.seriesState} = 'ongoing') desc`, ...newestFirst).limit(1);
+  return r ? { card: toCard({ ...r.t, released: r.released }), overview: r.t.overview ?? "" } : null;
+}
+
+export async function listTitles(opts: { category?: Category; q?: string }) {
+  const conds = [published];
+  if (opts.category) conds.push(eq(titles.category, opts.category));
+  if (opts.q) conds.push(ilike(titles.title, `%${opts.q.replace(/[%_\\]/g, "\\$&")}%`));
+  return select(and(...conds), newestFirst);
+}
+
+export async function categoryCounts(): Promise<Record<Category, number>> {
+  const rows = await db.select({ c: titles.category, n: count() }).from(titles).where(published).groupBy(titles.category);
+  const out = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+  for (const r of rows) out[r.c] = r.n;
+  return out;
+}
+
+/** Di-cache per permintaan: dipakai generateMetadata dan halaman sekaligus. */
+export const getTitle = cache(async (type: "film" | "series", slug: string) => {
+  const [t] = await db.select().from(titles).where(and(published, eq(titles.type, type), eq(titles.slug, slug))).limit(1);
+  if (!t) return null;
+  const eps = t.type === "series"
+    ? await db.select({ number: episodes.number }).from(episodes).where(eq(episodes.titleId, t.id)).orderBy(asc(episodes.number))
+    : [];
+  return { title: t, episodes: eps.map((e) => e.number) };
+});
+
+export async function relatedTitles(t: { id: number; category: Category }, n = 8) {
+  return select(and(published, eq(titles.category, t.category), sql`${titles.id} <> ${t.id}`), newestFirst, n);
+}
+
+export async function allPublishedForSitemap() {
+  return db.select({ type: titles.type, slug: titles.slug, at: sql<Date>`coalesce(${titles.publishedAt}, ${titles.createdAt})`.mapWith(titles.createdAt), poster: titles.posterPath })
+    .from(titles).where(published);
+}
+
+export function isCategory(v: string | undefined): v is Category {
+  return !!v && (CATEGORIES as readonly string[]).includes(v);
+}
+
+export function posterSub(t: TitleCard) {
+  if (t.type === "film") return `${t.year}${t.runtimeMinutes ? ` · ${t.runtimeMinutes} mnt` : ""}`;
+  if (t.seriesState === "ongoing") return `${t.year} · Eps ${t.releasedEpisodes}/${t.totalEpisodes ?? "?"}`;
+  return `${t.year} · ${t.totalEpisodes ?? t.releasedEpisodes} episode`;
+}
+
+/** Kartu judul terbit untuk daftar id, urutan mengikuti `ids` (dipakai riwayat dan favorit). */
+export async function cardsByIds(ids: number[]): Promise<TitleCard[]> {
+  if (!ids.length) return [];
+  const rows = await select(and(published, inArray(titles.id, ids)), [asc(titles.id)]);
+  const map = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => map.get(id)).filter((x): x is TitleCard => !!x);
+}
+
+/** True bila URL origin 480 dan 720 untuk film/episode ini sama (atau hanya ada satu): pilihan kualitas disembunyikan. */
+export async function singleQuality(titleId: number, type: "film" | "series", ep: number): Promise<boolean> {
+  const m = schema.mediaSources;
+  const rows = type === "film"
+    ? await db.select({ q: m.quality, u: m.originUrl }).from(m).where(eq(m.titleId, titleId))
+    : await db.select({ q: m.quality, u: m.originUrl }).from(m).innerJoin(episodes, eq(episodes.id, m.episodeId))
+      .where(and(eq(episodes.titleId, titleId), eq(episodes.number, ep)));
+  const u480 = rows.find((r) => r.q === "480")?.u, u720 = rows.find((r) => r.q === "720")?.u;
+  return !u480 || !u720 || u480.trim() === u720.trim();
+}

@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.example
+
+# poster hasil unduhan (produksi: POSTER_DIR di luar folder app)
+/storage

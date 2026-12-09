@@ -1,0 +1,1 @@
+ALTER TYPE "public"."category" ADD VALUE 'Running Man' BEFORE 'Web Drama';

@@ -1,0 +1,28 @@
+# /etc/systemd/system/pojokdrama.service
+# Satu instance saja: pembatas percobaan login dan daftar disimpan di memori proses.
+[Unit]
+Description=PojokDrama (Next.js)
+After=network.target postgresql@16-main.service
+Wants=postgresql@16-main.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/pojokdrama/app
+Environment=NODE_ENV=production
+Environment=PORT=3100
+Environment=HOSTNAME=127.0.0.1
+# Node dari nvm milik ubuntu. Sesuaikan bila versi Node di server berubah.
+ExecStart=/home/ubuntu/.nvm/versions/node/v24.13.1/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3100
+Restart=always
+RestartSec=5
+# Batas memori agar aplikasi lain di VPS tetap aman.
+MemoryMax=1500M
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pojokdrama
+
+[Install]
+WantedBy=multi-user.target
