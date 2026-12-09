@@ -28,7 +28,7 @@ function toggleTheme() {
   try { localStorage.setItem("theme", next); } catch {}
 }
 
-type MeNav = { user: { name: string; premium: boolean; lifetime: boolean; premiumUntil: string | null } | null };
+type MeNav = { ticketUnread?: number; user: { name: string; premium: boolean; lifetime: boolean; premiumUntil: string | null } | null };
 
 function premInfo(u: NonNullable<MeNav["user"]>) {
   if (u.lifetime) return "Premium Lifetime";
@@ -143,7 +143,7 @@ export function Nav({ counts }: { counts: Counts }) {
         <button onClick={() => setSearchOpen(true)}><Icon name="search" />Cari</button>
         <Link href={me?.user ? "/akun/favorit" : "/masuk?next=%2Fakun%2Ffavorit"} className={path.startsWith("/akun/favorit") ? "on" : ""}><Icon name="heart" />Favorit</Link>
         {me?.user
-          ? <Link href="/akun" className={path.startsWith("/akun") && !path.startsWith("/akun/favorit") ? "on" : ""}><Icon name="user" />Akun</Link>
+          ? <Link href="/akun" className={path.startsWith("/akun") && !path.startsWith("/akun/favorit") ? "on" : ""}><Icon name="user" />Akun{(me.ticketUnread ?? 0) > 0 && <span className="dotn" aria-label="Ada balasan tiket" />}</Link>
           : <Link href="/masuk" className={path === "/masuk" ? "on" : ""}><Icon name="user" />Masuk</Link>}
       </nav>
     </>

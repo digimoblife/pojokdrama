@@ -7,6 +7,7 @@ export function Footer() {
       <div className="container">
         <nav className="fl" aria-label="Informasi">
           {LEGAL_ORDER.map((k) => <Link key={k} href={`/info/${k}`}>{LEGAL_TITLES[k]}</Link>)}
+          <Link href="/bantuan/lapor">Laporkan masalah</Link>
         </nav>
         <p>© 2026 Pojok Drama</p>
       </div>

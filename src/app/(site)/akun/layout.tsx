@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { AkunTabs } from "@/components/AkunTabs";
 import { requireUser } from "@/lib/user-auth";
+import { db, schema } from "@/db";
+import { and, eq, sql } from "drizzle-orm";
 import { quotaStatus, subjectOf } from "@/lib/play";
 import { logoutUser } from "../masuk/actions";
 
@@ -15,6 +17,7 @@ export default async function AkunLayout({ children }: { children: React.ReactNo
   const u = await requireUser("/akun");
   const q = await quotaStatus(subjectOf(u, null, ""));
   const p = u.premium;
+  const [{ n: unread }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.tickets).where(and(eq(schema.tickets.userId, u.id), eq(schema.tickets.userUnread, true)));
   return (
     <div className="container">
       <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-.02em", margin: "26px 0 16px" }}>Profil</h1>
@@ -42,7 +45,7 @@ export default async function AkunLayout({ children }: { children: React.ReactNo
           </div>
         )}
       </div>
-      <AkunTabs />
+      <AkunTabs unread={unread} />
       {children}
     </div>
   );

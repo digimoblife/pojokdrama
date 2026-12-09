@@ -23,6 +23,9 @@ export const roleEnum = pgEnum("user_role", ["user", "admin"]);
 export const orderStatusEnum = pgEnum("order_status", ["pending", "paid", "expired", "failed", "refunded"]);
 export const quotaStateEnum = pgEnum("quota_state", ["reserved", "committed", "released"]);
 export const memberSourceEnum = pgEnum("member_source", ["order", "manual"]);
+export const ticketStatusEnum = pgEnum("ticket_status", ["new", "in_progress", "waiting_user", "resolved", "closed"]);
+export const ticketKindEnum = pgEnum("ticket_kind", ["playback", "buffering", "audio_sub", "wrong_episode", "other"]);
+export const ticketAuthorEnum = pgEnum("ticket_author", ["user", "admin", "note"]);
 export const subjectTypeEnum = pgEnum("subject_type", ["user", "guest"]);
 
 export const users = pgTable("users", {
@@ -277,3 +280,29 @@ export const analyticsDaily = pgTable("analytics_daily", {
   dimension: text("dimension").notNull().default(""),
   value: bigint("value", { mode: "number" }).notNull(),
 }, (t) => [uniqueIndex("analytics_daily_uq").on(t.day, t.metric, t.dimension)]);
+
+/** Tiket laporan masalah video. Hanya akun yang login yang bisa membuat; percakapan tidak real time. */
+export const tickets = pgTable("tickets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  titleId: integer("title_id").references(() => titles.id, { onDelete: "set null" }),
+  /** Nama judul saat tiket dibuat, supaya tetap terbaca bila judulnya kemudian dihapus. */
+  titleLabel: text("title_label"),
+  episodeNumber: integer("episode_number"),
+  kind: ticketKindEnum("kind").notNull(),
+  status: ticketStatusEnum("status").notNull().default("new"),
+  tech: jsonb("tech").$type<{ quality?: string; at?: number; device?: string }>().notNull().default({}),
+  userUnread: boolean("user_unread").notNull().default(false),
+  adminUnread: boolean("admin_unread").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("tickets_user_idx").on(t.userId), index("tickets_status_idx").on(t.status), index("tickets_title_idx").on(t.titleId, t.episodeNumber)]);
+
+export const ticketMessages = pgTable("ticket_messages", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").notNull().references(() => tickets.id, { onDelete: "cascade" }),
+  author: ticketAuthorEnum("author").notNull(),
+  authorId: integer("author_id"),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("ticket_messages_ticket_idx").on(t.ticketId)]);

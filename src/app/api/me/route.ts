@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { currentSubject, json } from "@/lib/api";
 import { quotaStatus } from "@/lib/play";
@@ -8,10 +8,14 @@ import { getSettings } from "@/lib/settings";
 export async function GET(req: Request) {
   const { user, subject } = await currentSubject(false);
   const titleId = Number(new URL(req.url).searchParams.get("title"));
-  let fav = false;
+  let fav = false, ticketUnread = 0;
   if (user && Number.isInteger(titleId) && titleId > 0) {
     const f = schema.favorites;
     fav = (await db.select().from(f).where(and(eq(f.userId, user.id), eq(f.titleId, titleId))).limit(1)).length > 0;
+  }
+  if (user) {
+    const tk = schema.tickets;
+    [{ n: ticketUnread }] = await db.select({ n: sql<number>`count(*)::int` }).from(tk).where(and(eq(tk.userId, user.id), eq(tk.userUnread, true)));
   }
   const st = await getSettings();
   return json({
@@ -21,5 +25,6 @@ export async function GET(req: Request) {
     freeEpisodes: st["quota.free_episodes_per_series"],
     freeQuota: st["quota.free_per_day"],
     fav,
+    ticketUnread,
   });
 }

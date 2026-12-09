@@ -404,6 +404,7 @@ export function Player({ titleId, slug, name, type, episode, hue, label, letter,
         </span>}
         <Select className="spd" ariaLabel="Kecepatan" value={String(speed)} options={SPEEDS.map((s) => ({ value: String(s), label: `${s}x` }))}
           onChange={(v) => { const s = Number(v); setSpeed(s); try { localStorage.setItem("speed", String(s)); } catch {} if (video.current) video.current.playbackRate = s; }} />
+        <Link className="btn gh sq" href={`/bantuan/lapor?judul=${titleId}${type === "series" ? `&ep=${episode}` : ""}${sess ? `&q=${quality}&at=${Math.floor(time)}` : ""}`} aria-label="Laporkan masalah video" title="Laporkan masalah video"><Icon name="alert" /></Link>
         {nextHref && <Link className="btn gh sq" href={`${nextHref}&play=1`} aria-label="Episode berikutnya" title="Episode berikutnya"><Icon name="next" /></Link>}
         <button className="btn gh sq" onClick={fullscreen} aria-label={full ? "Keluar layar penuh" : "Layar penuh"}><Icon name={full ? "shrink" : "expand"} /></button>
       </div>

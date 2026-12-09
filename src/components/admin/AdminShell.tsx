@@ -11,15 +11,16 @@ const ITEMS = [
   { href: "/pengguna", label: "Pengguna", icon: "users" },
   { href: "/katalog", label: "Katalog", icon: "film" },
   { href: "/katalog/impor", label: "Impor katalog", icon: "upload" },
-  { href: "/video", label: "Video bermasalah", icon: "alert", badge: true },
+  { href: "/tiket", label: "Tiket", icon: "receipt", badge: "tickets" },
+  { href: "/video", label: "Video bermasalah", icon: "alert", badge: "problems" },
   { href: "/paket", label: "Paket & harga", icon: "gear" },
   { href: "/pembayaran", label: "Pembayaran", icon: "gear" },
   { href: "/seo", label: "SEO", icon: "search" },
   { href: "/pengaturan", label: "Pengaturan", icon: "shield" },
 ];
 
-export function AdminShell({ base, name, problems, logout, children }: {
-  base: string; name: string; problems: number; logout: () => Promise<void>; children: React.ReactNode;
+export function AdminShell({ base, name, problems, tickets, logout, children }: {
+  base: string; name: string; problems: number; tickets: number; logout: () => Promise<void>; children: React.ReactNode;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -42,7 +43,8 @@ export function AdminShell({ base, name, problems, logout, children }: {
           return (
             <Link key={i.href} href={h} className={`ni${h === active ? " on" : ""}`} aria-current={h === active ? "page" : undefined}>
               <Icon name={i.icon} />{i.label}
-              {i.badge && problems > 0 && <span className="n">{problems}</span>}
+              {i.badge === "problems" && problems > 0 && <span className="n">{problems}</span>}
+              {i.badge === "tickets" && tickets > 0 && <span className="n">{tickets}</span>}
             </Link>
           );
         })}
