@@ -4,6 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/user-auth";
 import { KINDS, MAX_BODY, STATUS, sweepTickets, ticketNo } from "@/lib/tickets";
+import { PushToggle } from "@/components/PushToggle";
 import { TicketProgress, TicketThread } from "@/components/TicketThread";
 import { closeTicket, replyTicket } from "../../../bantuan/actions";
 
@@ -38,6 +39,7 @@ export default async function TiketDetail({ params, searchParams }: { params: Pr
       {sp.ok && !sp.baru && <div className="fnote" role="status">{sp.ok}</div>}
       {sp.err && <div className="fnote err" role="alert">{sp.err}</div>}
       {t.status === "waiting_user" && <div className="fnote" role="status">Admin menunggu balasan kamu. Tiket ditutup otomatis bila tidak dibalas selama 7 hari.</div>}
+      {sp.baru && <PushToggle compact />}
       <TicketProgress status={t.status} />
       <TicketThread messages={msgs} viewer="user" />
       <form action={replyTicket} className="tkform">

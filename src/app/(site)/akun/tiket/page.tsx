@@ -2,6 +2,7 @@ import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/user-auth";
+import { PushToggle } from "@/components/PushToggle";
 import { KINDS, STATUS, sweepTickets, ticketNo } from "@/lib/tickets";
 
 export const metadata = { title: "Tiket saya" };
@@ -20,6 +21,7 @@ export default async function Tiket() {
         <h2>Tiket saya ({rows.length})</h2>
         <Link className="btn pri" href="/bantuan/lapor">Laporkan masalah</Link>
       </div>
+      <PushToggle />
       {rows.length === 0 ? (
         <div className="ph" style={{ marginTop: 10 }}><h2 style={{ fontSize: 20, fontWeight: 800 }}>Belum ada tiket</h2>
           <p>Kalau ada video yang bermasalah, laporkan lewat tombol di atas atau dari pemutar.</p></div>

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
 import { ADMIN_PATH, audit, requireAdmin } from "@/lib/admin-auth";
 import { MAX_BODY, STATUS, isStatus, ticketNo } from "@/lib/tickets";
+import { sendPushToUser } from "@/lib/push";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const go = (id: number, flash: { ok?: string; err?: string }): never => {
@@ -31,6 +32,7 @@ export async function adminReply(fd: FormData) {
   const status = isStatus(pick) ? pick : t.status === "new" ? "in_progress" : t.status;
   await db.insert(schema.ticketMessages).values({ ticketId: t.id, author: "admin", authorId: admin.id, body });
   await db.update(schema.tickets).set({ status, userUnread: true, adminUnread: false, lastMessageAt: new Date() }).where(eq(schema.tickets.id, t.id));
+  await sendPushToUser(t.userId, { title: "Balasan tiket " + ticketNo(t.id), body: "Admin PojokDrama membalas laporanmu. Ketuk untuk membaca.", url: `/akun/tiket/${t.id}`, tag: `tiket-${t.id}` }).catch(() => {});
   await audit(admin.id, `Membalas tiket ${ticketNo(t.id)}, status ${STATUS[status]}`, "ticket", t.id);
   go(t.id, { ok: "Balasan terkirim." });
 }
@@ -53,6 +55,9 @@ export async function adminSetStatus(fd: FormData) {
   if (!isStatus(status)) go(t.id, { err: "Status tidak valid." });
   const s = status as keyof typeof STATUS;
   await db.update(schema.tickets).set({ status: s, adminUnread: false, ...(s !== t.status ? { userUnread: true } : {}) }).where(eq(schema.tickets.id, t.id));
+  if (s !== t.status && (s === "resolved" || s === "waiting_user")) {
+    await sendPushToUser(t.userId, { title: "Tiket " + ticketNo(t.id) + (s === "resolved" ? " selesai" : " menunggu balasanmu"), body: s === "resolved" ? "Masalah yang kamu laporkan sudah ditandai selesai." : "Admin membutuhkan informasi darimu.", url: `/akun/tiket/${t.id}`, tag: `tiket-${t.id}` }).catch(() => {});
+  }
   await audit(admin.id, `Mengubah status tiket ${ticketNo(t.id)} menjadi ${STATUS[s]}`, "ticket", t.id, { status: t.status }, { status: s });
   go(t.id, { ok: `Status diubah menjadi ${STATUS[s]}.` });
 }
