@@ -60,9 +60,9 @@ function toCard(r: Row): TitleCard {
 const releasedSql = sql<number>`(select count(*)::int from episodes e where e.title_id = "titles"."id")`.as("released");
 const published = eq(titles.status, "published");
 
-async function select(where: ReturnType<typeof and> | undefined, order: ReturnType<typeof desc>[], limit?: number) {
+async function select(where: ReturnType<typeof and> | undefined, order: ReturnType<typeof desc>[], limit?: number, offset = 0) {
   const q = db.select({ t: titles, released: releasedSql }).from(titles).where(where).orderBy(...order);
-  const rows = await (limit ? q.limit(limit) : q);
+  const rows = await (limit ? q.limit(limit).offset(offset) : q);
   return rows.map((r) => toCard({ ...r.t, released: r.released }));
 }
 
@@ -81,7 +81,11 @@ export async function featuredSeries() {
 
 export type CatalogFilters = { category?: Category; q?: string; tipe?: "film" | "series"; status?: "ongoing" | "complete"; tahun?: number; genre?: string };
 
-export async function listTitles(opts: CatalogFilters) {
+/** Judul per halaman katalog. Katalog utuh dalam satu halaman sempat 468 KB HTML dengan 386 poster (audit SEO). */
+export const CATALOG_PAGE_SIZE = 48;
+
+/** Satu halaman katalog (page mulai 1) beserta jumlah total judul yang cocok. */
+export async function listTitles(opts: CatalogFilters & { page?: number }) {
   const conds = [published];
   if (opts.category) conds.push(eq(titles.category, opts.category));
   if (opts.q) conds.push(ilike(titles.title, `%${opts.q.replace(/[%_\\]/g, "\\$&")}%`));
@@ -89,7 +93,13 @@ export async function listTitles(opts: CatalogFilters) {
   if (opts.status) conds.push(eq(titles.seriesState, opts.status));
   if (opts.tahun) conds.push(eq(titles.year, opts.tahun));
   if (opts.genre) conds.push(sql`${titles.tags} @> ${JSON.stringify([opts.genre])}::jsonb`);
-  return select(and(...conds), newestFirst);
+  const where = and(...conds);
+  const page = Math.max(1, opts.page ?? 1);
+  const [items, [{ n }]] = await Promise.all([
+    select(where, newestFirst, CATALOG_PAGE_SIZE, (page - 1) * CATALOG_PAGE_SIZE),
+    db.select({ n: count() }).from(titles).where(where),
+  ]);
+  return { items, total: Number(n), page, pages: Math.max(1, Math.ceil(Number(n) / CATALOG_PAGE_SIZE)) };
 }
 
 /** Pilihan chip filter katalog: genre terbanyak dan tahun terbaru yang benar-benar ada isinya. */

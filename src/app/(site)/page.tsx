@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
+import { tidyOverview } from "@/lib/seo";
 import { Icon } from "@/components/Icon";
 import { Poster, Row } from "@/components/Poster";
 import { ContinueRow, SimilarRow } from "@/components/HomeRows";
@@ -38,7 +39,7 @@ export default async function Home() {
               )}
             </div>
             <h1>Nonton {feat.card.title} sub indo</h1>
-            <p className="lead">{feat.overview}</p>
+            <p className="lead">{tidyOverview(feat.overview)}</p>
             <div className="acts">
               <Link className="btn pri lg" href={titleHref(feat.card, 1)}><Icon name="play" />Tonton sekarang</Link>
               <Link className="btn gh lg" href={titleHref(feat.card)}>Detail</Link>

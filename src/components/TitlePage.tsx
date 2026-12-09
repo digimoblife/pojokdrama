@@ -8,6 +8,8 @@ import { EpisodeList } from "./EpisodeList";
 import { FavButton } from "./FavButton";
 import { JsonLd } from "./JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
+import { tidyOverview } from "@/lib/seo";
+import { aboutParagraphs, infoRows, personName, type AboutInput } from "@/lib/title-about";
 
 export async function TitlePage({ type, slug, ep, play = false }: { type: "film" | "series"; slug: string; ep?: string; play?: boolean }) {
   const FREE_EPISODES = (await getSettings())["quota.free_episodes_per_series"];
@@ -21,15 +23,17 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
   const label = type === "film" ? t.title : `${t.title} · Eps ${cur}`;
   const url = `${SITE_URL}/${type}/${t.slug}`;
   const poster = posterSrc(t.posterPath);
-  const people = (names: string[]) => names.map((name) => ({ "@type": "Person", name }));
+  const people = (names: string[]) => names.map(personName).filter(Boolean).map((name) => ({ "@type": "Person", name }));
   const directors = (t.director ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const overview = tidyOverview(t.overview);
+  const about: AboutInput = { ...t, released, freeEpisodes: FREE_EPISODES, siteName: SITE_NAME };
   // Tanpa aggregateRating (PRD 7.3): situs belum punya rating pengguna sendiri.
   const work = {
     "@context": "https://schema.org",
     "@type": type === "film" ? "Movie" : "TVSeries",
     name: t.title, url,
     ...(poster ? { image: `${SITE_URL}${poster}` } : {}),
-    ...(t.overview ? { description: t.overview } : {}),
+    ...(overview ? { description: overview } : {}),
     datePublished: t.releaseDate ?? String(t.year),
     ...(t.tags.length ? { genre: t.tags } : {}),
     ...(t.country ? { countryOfOrigin: { "@type": "Country", name: t.country } } : {}),
@@ -72,13 +76,14 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
               <span className="badge b-neu">{type === "film" ? (t.runtimeMinutes ? `${t.runtimeMinutes} menit` : "Film") : `${t.totalEpisodes ?? released} episode`}</span>
             </div>
             <div style={{ margin: "4px 0 12px" }}><FavButton titleId={t.id} /></div>
-            {t.overview && <p className="syn">{t.overview}</p>}
-            {(t.director || t.cast.length > 0) && (
-              <dl className="crew">
-                {t.director && (<><dt>Sutradara</dt><dd>{t.director}</dd></>)}
-                {t.cast.length > 0 && (<><dt>Pemeran</dt><dd>{t.cast.join(", ")}</dd></>)}
+            {overview && <p className="syn">{overview}</p>}
+            <section className="about" aria-labelledby="about-h">
+              <h2 id="about-h">Tentang {t.title}</h2>
+              {aboutParagraphs(about).map((p, i) => <p key={i}>{p}</p>)}
+              <dl className="infol">
+                {infoRows(about).map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
               </dl>
-            )}
+            </section>
           </div>
         </div>
         {type === "series" ? (

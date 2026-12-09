@@ -40,13 +40,7 @@ export function fillPattern(pattern: string, t: T) {
     .replace(/\s+/g, " ").trim();
 }
 
-/** Potong di batas kata, maksimal n karakter (deskripsi meta sekitar 155). */
-export function clip(s: string, n = 155) {
-  const t = s.replace(/\s+/g, " ").trim();
-  if (t.length <= n) return t;
-  const cut = t.slice(0, n - 1);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), n - 30))}…`;
-}
+export { clip, looksCut, metaDescription, tidyOverview } from "./seo-text";
 
 /** Ambil isi content dari tag meta yang ditempel utuh, atau pakai teksnya apa adanya. */
 export function verificationCode(input: string) {

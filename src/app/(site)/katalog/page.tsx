@@ -1,18 +1,37 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { CatalogFilter } from "@/components/CatalogFilter";
 import { Poster } from "@/components/Poster";
 import { CatalogChips } from "@/components/CatalogChips";
+import { Pager } from "@/components/Pager";
 import { catalogFacets, isCategory, listTitles } from "@/lib/titles";
 
-type Props = { searchParams: Promise<{ kategori?: string; q?: string; tipe?: string; status?: string; tahun?: string; genre?: string }> };
+type SP = { kategori?: string; q?: string; tipe?: string; status?: string; tahun?: string; genre?: string; page?: string };
+type Props = { searchParams: Promise<SP> };
+
+/** Nomor halaman dari ?page=. Nilai tidak valid dianggap halaman 1. */
+const pageOf = (v?: string) => (/^\d{1,4}$/.test(v ?? "") ? Math.max(1, Number(v)) : 1);
+
+/** URL katalog dengan filter yang sama; halaman 1 tanpa ?page. */
+function catalogHref(sp: SP, page: number) {
+  // encodeURIComponent (spasi = %20), sama dengan sitemap dan breadcrumb, supaya canonical tidak berbeda tulisan.
+  const p: string[] = [];
+  for (const k of ["kategori", "q", "tipe", "status", "tahun", "genre"] as const) if (sp[k]) p.push(`${k}=${encodeURIComponent(sp[k]!)}`);
+  if (page > 1) p.push(`page=${page}`);
+  return p.length ? `/katalog?${p.join("&")}` : "/katalog";
+}
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { kategori, q, tipe, status, tahun, genre } = await searchParams;
+  const { kategori, q, tipe, status, tahun, genre, page: rawPage } = await searchParams;
+  const page = pageOf(rawPage);
+  const cat = isCategory(kategori) ? kategori : undefined;
+  const suffix = page > 1 ? ` - Halaman ${page}` : "";
   return {
-    title: isCategory(kategori) ? `Nonton ${kategori} Sub Indo` : "Semua Judul",
-    description: isCategory(kategori) ? `Daftar ${kategori} sub indo terbaru di PojokDrama, lengkap dengan sinopsis dan daftar episode.` : "Semua drama, film, dan variety show sub indo di PojokDrama.",
-    alternates: { canonical: isCategory(kategori) ? `/katalog?kategori=${encodeURIComponent(kategori)}` : "/katalog" },
+    title: (cat ? `Nonton ${cat} Sub Indo` : "Semua Judul") + suffix,
+    description: (cat ? `Daftar ${cat} sub indo terbaru di PojokDrama, lengkap dengan sinopsis dan daftar episode.` : "Semua drama, film, dan variety show sub indo di PojokDrama.") + (page > 1 ? ` Halaman ${page}.` : ""),
+    // Tiap halaman kanonik ke dirinya sendiri (bukan ke halaman 1), supaya judul di halaman berikutnya tetap ditemukan.
+    alternates: { canonical: catalogHref({ kategori: cat }, page) },
     // Hasil pencarian tidak diindeks (halaman tipis dan tak terbatas jumlahnya), tetapi tautannya tetap diikuti.
     ...(q || tipe || status || tahun || genre ? { robots: { index: false, follow: true } } : {}),
   };
@@ -26,20 +45,26 @@ export default async function Katalog({ searchParams }: Props) {
   const status = sp.status === "ongoing" || sp.status === "complete" ? sp.status : undefined;
   const tahun = /^\d{4}$/.test(sp.tahun ?? "") ? Number(sp.tahun) : undefined;
   const genre = sp.genre?.trim().slice(0, 40) || undefined;
-  const [list, facets] = await Promise.all([listTitles({ category, q, tipe, status, tahun, genre }), catalogFacets()]);
+  const page = pageOf(sp.page);
+  const [list, facets] = await Promise.all([listTitles({ category, q, tipe, status, tahun, genre, page }), catalogFacets()]);
+  if (page > list.pages) notFound();
+  const clean: SP = { kategori: category, q, tipe, status, tahun: tahun ? String(tahun) : undefined, genre };
   return (
     <div className="container">
-      <div className="crumbs"><Link href="/">Beranda</Link> / Katalog{category ? ` / ${category}` : ""}</div>
-      <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-.02em" }}>{category ?? "Semua judul"}</h1>
-      <CatalogFilter category={category} q={q} count={list.length} />
-      <CatalogChips sel={{ kategori: category, q, tipe, status, tahun: tahun ? String(tahun) : undefined, genre }} years={facets.years} genres={facets.genres} />
+      <div className="crumbs"><Link href="/">Beranda</Link> / Katalog{category ? ` / ${category}` : ""}{page > 1 ? ` / Halaman ${page}` : ""}</div>
+      <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-.02em" }}>{category ?? "Semua judul"}{page > 1 ? <span className="mu" style={{ fontWeight: 600, fontSize: 18 }}> · Halaman {page}</span> : null}</h1>
+      <CatalogFilter category={category} q={q} count={list.total} />
+      <CatalogChips sel={clean} years={facets.years} genres={facets.genres} />
       {q && (
         <p className="mu" style={{ marginBottom: 12 }}>
           Hasil untuk “{q}” · <Link href={category ? `/katalog?kategori=${encodeURIComponent(category)}` : "/katalog"} style={{ color: "var(--ln)", fontWeight: 700 }}>Hapus</Link>
         </p>
       )}
-      {list.length ? (
-        <div className="grid">{list.map((t) => <Poster key={t.id} t={t} />)}</div>
+      {list.items.length ? (
+        <>
+          <div className="grid">{list.items.map((t) => <Poster key={t.id} t={t} />)}</div>
+          <Pager page={list.page} pages={list.pages} href={(n) => catalogHref(clean, n)} />
+        </>
       ) : (
         <div className="card" style={{ textAlign: "center", padding: 40 }}>
           <h2 style={{ fontSize: 18 }}>Judul tidak ditemukan</h2>

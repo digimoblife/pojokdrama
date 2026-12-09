@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getTitle, posterSrc } from "./titles";
-import { clip, fillPattern, getSeo } from "./seo";
+import { fillPattern, getSeo, metaDescription } from "./seo";
 
 /** Metadata artikel (satu judul = satu artikel): judul dari pola admin, deskripsi dari sinopsis. */
 export async function titleMetadata(type: "film" | "series", slug: string): Promise<Metadata> {
@@ -9,7 +9,7 @@ export async function titleMetadata(type: "film" | "series", slug: string): Prom
   const t = d.title, seo = await getSeo();
   const vars = { title: t.title, year: t.year, category: t.category, type: t.type };
   const title = fillPattern(seo["seo.title_pattern"], vars);
-  const description = clip(t.overview?.trim() || fillPattern(seo["seo.desc_pattern"], vars));
+  const description = metaDescription(t.overview, fillPattern(seo["seo.desc_pattern"], vars));
   const url = `/${type}/${t.slug}`;
   const img = posterSrc(t.posterPath);
   return {

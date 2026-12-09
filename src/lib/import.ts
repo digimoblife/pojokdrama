@@ -3,6 +3,7 @@
    Satu baris = satu film atau satu episode. Episode kosong = film. */
 import { CATEGORIES, type Category } from "@/db/schema";
 import { cleanTitle } from "./title-clean";
+import { looksCut } from "./seo-text";
 
 export const IMPORT_COLUMNS = [
   { label: "Judul", key: "judul", required: true, rule: "Teks. Judul resmi yang tampil di situs", example: "Cahaya di Ujung Jalan" },
@@ -235,6 +236,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     const w: string[] = [];
     if (t.renamedFrom) w.push(`Judul dirapikan: "${t.renamedFrom}" menjadi "${t.title}"`);
     if (!t.overview) w.push("Sinopsis kosong");
+    else if (looksCut(t.overview)) w.push("Sinopsis tampak terpotong (tidak diakhiri tanda baca). Lengkapi di Katalog agar deskripsi di Google utuh");
     if (!t.posterUrl) w.push(t.badPoster ? "URL poster tidak valid (harus http:// atau https://)" : "Poster kosong");
     if (!t.cast.length) w.push("Pemeran kosong");
     if (t.fallback) w.push("Kategori tidak dikenal, dimasukkan ke Lainnya");

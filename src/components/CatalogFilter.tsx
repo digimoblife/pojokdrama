@@ -22,7 +22,7 @@ export function CatalogFilter({ category, q, count }: { category?: string; q?: s
         onChange={(v) => go(v, q)}
       />
       {category && <button className="btn gh" onClick={() => go("", q)}>Reset filter</button>}
-      <span className="cnt" aria-live="polite">{count} judul ditampilkan</span>
+      <span className="cnt" aria-live="polite">{count} judul</span>
     </div>
   );
 }
