@@ -9,7 +9,7 @@ import { FavButton } from "./FavButton";
 import { JsonLd } from "./JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
 import { tidyOverview } from "@/lib/seo";
-import { aboutParagraphs, infoRows, personName, type AboutInput } from "@/lib/title-about";
+import { aboutParagraphs, genreList, infoRows, personName, type AboutInput } from "@/lib/title-about";
 
 export async function TitlePage({ type, slug, ep, play = false }: { type: "film" | "series"; slug: string; ep?: string; play?: boolean }) {
   const FREE_EPISODES = (await getSettings())["quota.free_episodes_per_series"];
@@ -35,13 +35,13 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
     ...(poster ? { image: `${SITE_URL}${poster}` } : {}),
     ...(overview ? { description: overview } : {}),
     datePublished: t.releaseDate ?? String(t.year),
-    ...(t.tags.length ? { genre: t.tags } : {}),
+    ...(genreList(t.tags).length ? { genre: genreList(t.tags) } : {}),
     ...(t.country ? { countryOfOrigin: { "@type": "Country", name: t.country } } : {}),
     ...(directors.length ? { director: people(directors) } : {}),
     ...(t.cast.length ? { actor: people(t.cast.slice(0, 15)) } : {}),
     ...(type === "film" && t.runtimeMinutes ? { duration: `PT${t.runtimeMinutes}M` } : {}),
     ...(type === "series" ? { numberOfEpisodes: t.totalEpisodes ?? released } : {}),
-    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+    publisher: { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: SITE_NAME, url: SITE_URL },
   };
   const crumbs = {
     "@context": "https://schema.org",

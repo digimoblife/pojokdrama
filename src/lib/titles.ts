@@ -165,7 +165,9 @@ export async function relatedTitles(t: { id: number; category: Category }, n = 8
 }
 
 export async function allPublishedForSitemap() {
-  return db.select({ type: titles.type, slug: titles.slug, at: sql<Date>`coalesce(${titles.publishedAt}, ${titles.createdAt})`.mapWith(titles.createdAt), poster: titles.posterPath })
+  // lastmod = perubahan isi terakhir: waktu terbit atau episode terbaru ditambahkan, mana yang lebih akhir.
+  const lastEp = sql`(select max(e.created_at) from episodes e where e.title_id = "titles"."id")`;
+  return db.select({ type: titles.type, slug: titles.slug, at: sql<Date>`greatest(coalesce(${titles.publishedAt}, ${titles.createdAt}), ${lastEp})`.mapWith(titles.createdAt), poster: titles.posterPath })
     .from(titles).where(published);
 }
 

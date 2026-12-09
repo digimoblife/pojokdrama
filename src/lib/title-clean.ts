@@ -25,6 +25,8 @@ export function cleanTitle(raw: string, year: number): string {
     if (!next) break;
     t = next;
   }
+  // Apostrof yang hilang di sumber data: "Yumi s Cells" → "Yumi's Cells" (huruf "s" berdiri sendiri setelah kata).
+  t = t.replace(/\b([A-Za-z]{2,}) s\b(?=\s|$)/g, "$1's");
   const noPrefix = t.replace(PREFIX, "").trim();
   if (noPrefix) t = noPrefix;
   return t || orig;

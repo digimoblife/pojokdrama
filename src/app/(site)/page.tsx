@@ -17,7 +17,7 @@ const site = {
       "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: SITE_URL, inLanguage: "id-ID",
       potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/katalog?q={search_term_string}`, "query-input": "required name=search_term_string" },
     },
-    { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/icon.svg` },
+    { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: SITE_NAME, url: SITE_URL, logo: { "@type": "ImageObject", url: `${SITE_URL}/icon-512.png`, width: 512, height: 512 } },
   ],
 };
 
@@ -29,6 +29,8 @@ export default async function Home() {
   return (
     <div className="container">
       <JsonLd data={site} />
+      {/* H1 tetap menjelaskan situs; judul unggulan yang berganti-ganti memakai H2 (audit SEO). */}
+      <h1 className="hometitle">Nonton Drama Korea, China, Jepang, Thailand, dan Film Sub Indo</h1>
       {feat && (
         <section className="hero">
           <div>
@@ -38,7 +40,7 @@ export default async function Home() {
                 <span className="badge b-ok">Ongoing · Eps {feat.card.releasedEpisodes} dari {feat.card.totalEpisodes}</span>
               )}
             </div>
-            <h1>Nonton {feat.card.title} sub indo</h1>
+            <h2 className="herot">Nonton {feat.card.title} sub indo</h2>
             <p className="lead">{tidyOverview(feat.overview)}</p>
             <div className="acts">
               <Link className="btn pri lg" href={titleHref(feat.card, 1)}><Icon name="play" />Tonton sekarang</Link>

@@ -6,16 +6,18 @@ import { CATEGORIES } from "@/db/schema";
 
 export const revalidate = 3600;
 
+/* Tanpa priority dan changefreq (diabaikan Google). lastmod hanya untuk halaman judul, dari perubahan isi
+   sebenarnya (terbit atau episode baru), bukan waktu build. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [rows, counts] = await Promise.all([allPublishedForSitemap(), categoryCounts()]);
   return [
-    { url: SITE_URL, changeFrequency: "daily", priority: 1 },
-    { url: `${SITE_URL}/katalog`, changeFrequency: "daily", priority: 0.8 },
-    { url: `${SITE_URL}/harga`, changeFrequency: "monthly", priority: 0.5 },
-    ...LEGAL_ORDER.map((k) => ({ url: `${SITE_URL}/info/${k}`, changeFrequency: "yearly" as const, priority: 0.2 })),
-    ...CATEGORIES.filter((c) => counts[c]).map((c) => ({ url: `${SITE_URL}/katalog?kategori=${encodeURIComponent(c)}`, changeFrequency: "daily" as const, priority: 0.6 })),
+    { url: SITE_URL },
+    { url: `${SITE_URL}/katalog` },
+    { url: `${SITE_URL}/harga` },
+    ...LEGAL_ORDER.map((k) => ({ url: `${SITE_URL}/info/${k}` })),
+    ...CATEGORIES.filter((c) => counts[c]).map((c) => ({ url: `${SITE_URL}/katalog?kategori=${encodeURIComponent(c)}` })),
     ...rows.map((r) => ({
-      url: `${SITE_URL}/${r.type}/${r.slug}`, lastModified: r.at, changeFrequency: "weekly" as const, priority: 0.7,
+      url: `${SITE_URL}/${r.type}/${r.slug}`, lastModified: r.at,
       ...(r.poster ? { images: [`${SITE_URL}/poster/${r.poster}`] } : {}),
     })),
   ];

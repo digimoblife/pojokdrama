@@ -15,6 +15,8 @@ test("cleanTitle: buang awalan kategori dan tahun yang sama dengan kolom Tahun",
 test("cleanTitle: judul asli dibiarkan", () => {
   assert.equal(cleanTitle("Reply 1988", 2015), "Reply 1988");
   assert.equal(cleanTitle("Yumi's Cells 3", 2026), "Yumi's Cells 3");
+  assert.equal(cleanTitle("Yumi s Cells 3", 2026), "Yumi's Cells 3");
+  assert.equal(cleanTitle("Drama Korea Mr Sunshine", 2018), "Mr Sunshine");
   assert.equal(cleanTitle("Running Man", 2010), "Running Man");
   assert.equal(cleanTitle("Drama Korea", 2020), "Drama Korea");
   assert.equal(cleanTitle("2017", 2017), "2017");

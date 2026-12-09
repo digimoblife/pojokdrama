@@ -18,6 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
     appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "black-translucent" },
     openGraph: { siteName: SITE_NAME, locale: "id_ID", type: "website" },
+    // Kartu besar di semua halaman; gambar dari app/opengraph-image.tsx atau poster judul.
+    twitter: { card: "summary_large_image" },
     verification: {
       ...(seo["seo.google_verification"] ? { google: seo["seo.google_verification"] } : {}),
       ...(seo["seo.bing_verification"] ? { other: { "msvalidate.01": seo["seo.bing_verification"] } } : {}),

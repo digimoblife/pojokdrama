@@ -17,8 +17,9 @@ export async function titleMetadata(type: "film" | "series", slug: string): Prom
     alternates: { canonical: url },
     openGraph: {
       title, description, url, type: type === "film" ? "video.movie" : "video.tv_show",
-      ...(img ? { images: [{ url: img, width: 400, height: 600, alt: `Poster ${t.title}` }] } : {}),
+      // Tanpa poster: gambar share bawaan dari app/opengraph-image.tsx (openGraph halaman ini menimpa warisan layout).
+      images: [img ? { url: img, width: 400, height: 600, alt: `Poster ${t.title}` } : { url: "/opengraph-image", width: 1200, height: 630, alt: "PojokDrama" }],
     },
-    twitter: { card: img ? "summary_large_image" : "summary", title, description },
+    twitter: { card: "summary_large_image", title, description },
   };
 }

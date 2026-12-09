@@ -70,3 +70,8 @@ test("infoRows, kindLabel, joinId, personName", () => {
   assert.equal(personName("Kim Mi-Kyung (1963)"), "Kim Mi-Kyung");
   assert.equal(personName("Lee Min-ho"), "Lee Min-ho");
 });
+
+test("genreList: huruf pertama kapital, tahun dan duplikat dibuang", async () => {
+  const { genreList } = await import("../src/lib/title-about");
+  assert.deepEqual(genreList(["Action", "crime", "2016", "BL", "crime"]), ["Action", "Crime", "BL"]);
+});

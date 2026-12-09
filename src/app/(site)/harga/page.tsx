@@ -6,7 +6,11 @@ import { getSettings } from "@/lib/settings";
 import { getUser } from "@/lib/user-auth";
 import { BuyForm } from "@/components/BuyForm";
 
-export const metadata: Metadata = { title: "Harga Paket Premium" };
+export const metadata: Metadata = {
+  title: "Harga Paket Premium",
+  description: "Harga paket premium PojokDrama: nonton drama dan film sub indo tanpa batas kuota, kualitas 720p, bayar sekali tanpa langganan otomatis. Pilih paket harian sampai selamanya.",
+  alternates: { canonical: "/harga" },
+};
 const rp = (n: number) => "Rp " + n.toLocaleString("id-ID");
 
 export default async function Harga({ searchParams }: { searchParams: Promise<{ err?: string }> }) {

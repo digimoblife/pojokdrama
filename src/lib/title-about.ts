@@ -36,6 +36,11 @@ export function joinId(xs: string[]) {
 const tanggal = (d: string) =>
   new Date(`${d}T00:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
 
+/** Genre dengan huruf pertama kapital ("crime" → "Crime"); sisanya dibiarkan agar singkatan seperti "BL" tetap.
+    Tag tahun dan duplikat dibuang. */
+export const genreList = (tags: string[]) =>
+  Array.from(new Set(tags.filter((g) => !/^\d{4}$/.test(g.trim())).map((g) => g.trim().replace(/^\p{Ll}/u, (c) => c.toUpperCase())).filter(Boolean)));
+
 /** Nama pemeran tanpa keterangan pembeda dari sumber data, misalnya "Kim Mi-Kyung (1963)". */
 export const personName = (s: string) => s.replace(/\s*\((?:\d{4}|[^)]{0,20}\d{4}[^)]{0,10})\)\s*$/, "").trim();
 
@@ -45,7 +50,7 @@ export function aboutParagraphs(t: AboutInput): string[] {
   const out: string[] = [];
 
   const s1 = [`${t.title} adalah ${kind} yang dirilis ${t.releaseDate ? `pada ${tanggal(t.releaseDate)}` : `tahun ${t.year}`}.`];
-  const genres = t.tags.filter((g) => !/^\d{4}$/.test(g)).map((g) => g.toLowerCase());
+  const genres = genreList(t.tags).map((g) => g.toLowerCase());
   if (genres.length) s1.push(`${unit} ini bergenre ${joinId(genres.slice(0, 4))}.`);
   const directors = (t.director ?? "").split(",").map((x) => personName(x)).filter(Boolean);
   const cast = t.cast.map(personName).filter(Boolean);
@@ -73,7 +78,7 @@ export function infoRows(t: AboutInput): [string, string][] {
   const rows: [string, string][] = [["Judul", t.title], ["Kategori", t.category], ["Tahun", String(t.year)]];
   if (t.releaseDate) rows.push(["Tanggal rilis", tanggal(t.releaseDate)]);
   if (t.country) rows.push(["Negara", t.country]);
-  const genres = t.tags.filter((g) => !/^\d{4}$/.test(g));
+  const genres = genreList(t.tags);
   if (genres.length) rows.push(["Genre", genres.join(", ")]);
   const directors = (t.director ?? "").split(",").map(personName).filter(Boolean);
   if (directors.length) rows.push(["Sutradara", directors.join(", ")]);
