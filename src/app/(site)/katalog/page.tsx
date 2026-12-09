@@ -5,7 +5,8 @@ import { CatalogFilter } from "@/components/CatalogFilter";
 import { Poster } from "@/components/Poster";
 import { CatalogChips } from "@/components/CatalogChips";
 import { Pager } from "@/components/Pager";
-import { catalogFacets, isCategory, listTitles } from "@/lib/titles";
+import { catalogFacets, hubCounts, isCategory, listTitles } from "@/lib/titles";
+import { hubLinks } from "@/lib/hubs";
 import { catalogCopy } from "@/lib/catalog-copy";
 
 type SP = { kategori?: string; q?: string; tipe?: string; status?: string; tahun?: string; genre?: string; page?: string };
@@ -48,7 +49,7 @@ export default async function Katalog({ searchParams }: Props) {
   const tahun = /^\d{4}$/.test(sp.tahun ?? "") ? Number(sp.tahun) : undefined;
   const genre = sp.genre?.trim().slice(0, 40) || undefined;
   const page = pageOf(sp.page);
-  const [list, facets] = await Promise.all([listTitles({ category, q, tipe, status, tahun, genre, page }), catalogFacets()]);
+  const [list, facets, hubs] = await Promise.all([listTitles({ category, q, tipe, status, tahun, genre, page }), catalogFacets(), hubCounts()]);
   if (page > list.pages) notFound();
   const copy = catalogCopy(category);
   const clean: SP = { kategori: category, q, tipe, status, tahun: tahun ? String(tahun) : undefined, genre };
@@ -75,6 +76,13 @@ export default async function Katalog({ searchParams }: Props) {
           <p className="mu" style={{ marginTop: 6 }}>Coba kata kunci atau filter lain.</p>
         </div>
       )}
+      {/* Tautan ke hub yang bisa diindeks (chip filter di atas memakai ?query yang noindex). */}
+      {hubLinks(hubs).filter((r) => r.links.length).map((r) => (
+        <nav key={r.label} className="hubl" aria-label={r.label}>
+          <h2>Jelajahi: {r.label.toLowerCase()}</h2>
+          <div className="fs">{r.links.map((l) => <Link key={l.href} className="fchip" href={l.href}>{l.label}</Link>)}</div>
+        </nav>
+      ))}
     </div>
   );
 }

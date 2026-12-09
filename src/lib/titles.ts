@@ -2,6 +2,7 @@ import { cache } from "react";
 import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { CATEGORIES, type Category } from "@/db/schema";
+import { genresOfTags } from "./hubs";
 
 const { titles, episodes } = schema;
 
@@ -79,7 +80,15 @@ export async function featuredSeries() {
   return r ? { card: toCard({ ...r.t, released: r.released }), overview: r.t.overview ?? "" } : null;
 }
 
-export type CatalogFilters = { category?: Category; q?: string; tipe?: "film" | "series"; status?: "ongoing" | "complete"; tahun?: number; genre?: string };
+export type CatalogFilters = {
+  category?: Category; q?: string; tipe?: "film" | "series"; status?: "ongoing" | "complete"; tahun?: number; genre?: string;
+  /** Halaman hub genre: judul yang punya salah satu tag ini (tanpa beda huruf besar/kecil). */
+  anyTags?: string[];
+};
+
+/** Kondisi "punya salah satu tag" tanpa beda huruf besar/kecil ("mystery" dan "Mystery"). */
+const hasAnyTag = (tags: string[]) =>
+  sql`exists (select 1 from jsonb_array_elements_text(${titles.tags}) x where lower(x) in (${sql.join(tags.map((t) => sql`${t.toLowerCase()}`), sql`, `)}))`;
 
 /** Judul per halaman katalog. Katalog utuh dalam satu halaman sempat 468 KB HTML dengan 386 poster (audit SEO). */
 export const CATALOG_PAGE_SIZE = 48;
@@ -93,6 +102,7 @@ export async function listTitles(opts: CatalogFilters & { page?: number }) {
   if (opts.status) conds.push(eq(titles.seriesState, opts.status));
   if (opts.tahun) conds.push(eq(titles.year, opts.tahun));
   if (opts.genre) conds.push(sql`${titles.tags} @> ${JSON.stringify([opts.genre])}::jsonb`);
+  if (opts.anyTags?.length) conds.push(hasAnyTag(opts.anyTags));
   const where = and(...conds);
   const page = Math.max(1, opts.page ?? 1);
   const [items, [{ n }]] = await Promise.all([
@@ -101,6 +111,29 @@ export async function listTitles(opts: CatalogFilters & { page?: number }) {
   ]);
   return { items, total: Number(n), page, pages: Math.max(1, Math.ceil(Number(n) / CATALOG_PAGE_SIZE)) };
 }
+
+/** Jumlah judul per kategori untuk satu hub (genre, tahun, atau status), untuk teks pengantar hub. */
+export async function hubBreakdown(opts: Pick<CatalogFilters, "anyTags" | "tahun" | "status">) {
+  const conds = [published];
+  if (opts.status) conds.push(eq(titles.seriesState, opts.status));
+  if (opts.tahun) conds.push(eq(titles.year, opts.tahun));
+  if (opts.anyTags?.length) conds.push(hasAnyTag(opts.anyTags));
+  const rows = await db.select({ category: titles.category, n: count() }).from(titles).where(and(...conds)).groupBy(titles.category);
+  return rows.map((r) => ({ category: r.category as string, n: Number(r.n) }));
+}
+
+/** Jumlah judul tiap hub: dipakai footer, halaman /genre, dan sitemap (hub kosong atau tipis tidak ditautkan). */
+export const hubCounts = cache(async () => {
+  const rows = await db.select({ tags: titles.tags, year: titles.year, state: titles.seriesState }).from(titles).where(published);
+  const genres: Record<string, number> = {}, years: Record<number, number> = {};
+  let ongoing = 0, complete = 0;
+  for (const r of rows) {
+    for (const g of genresOfTags(r.tags)) genres[g.slug] = (genres[g.slug] ?? 0) + 1;
+    years[r.year] = (years[r.year] ?? 0) + 1;
+    if (r.state === "ongoing") ongoing++; else if (r.state === "complete") complete++;
+  }
+  return { genres, years, ongoing, complete };
+});
 
 /** Pilihan chip filter katalog: genre terbanyak dan tahun terbaru yang benar-benar ada isinya. */
 export async function catalogFacets() {

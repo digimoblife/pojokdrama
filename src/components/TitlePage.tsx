@@ -9,6 +9,7 @@ import { FavButton } from "./FavButton";
 import { JsonLd } from "./JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
 import { tidyOverview } from "@/lib/seo";
+import { genresOfTags } from "@/lib/hubs";
 import { aboutParagraphs, genreList, infoRows, personName, type AboutInput } from "@/lib/title-about";
 
 export async function TitlePage({ type, slug, ep, play = false }: { type: "film" | "series"; slug: string; ep?: string; play?: boolean }) {
@@ -67,12 +68,16 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
           <div className="info">
             <h1>Nonton {t.title} ({t.year}) Sub Indo</h1>
             <div className="meta">
-              <span className="badge b-neu">{t.category}</span>
-              {type === "series" && t.seriesState && <span className={`badge ${t.seriesState === "ongoing" ? "b-ok" : "b-neu"}`}>{t.seriesState === "ongoing" ? "Ongoing" : "Tamat"}</span>}
-              <span className="badge b-neu">{t.year}</span>
+              <Link className="badge b-neu" href={`/katalog?kategori=${encodeURIComponent(t.category)}`}>{t.category}</Link>
+              {type === "series" && t.seriesState && <Link className={`badge ${t.seriesState === "ongoing" ? "b-ok" : "b-neu"}`} href={t.seriesState === "ongoing" ? "/ongoing" : "/tamat"}>{t.seriesState === "ongoing" ? "Ongoing" : "Tamat"}</Link>}
+              <Link className="badge b-neu" href={`/tahun/${t.year}`}>{t.year}</Link>
               {t.releaseDate && <span className="badge b-neu">Rilis {new Date(`${t.releaseDate}T00:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}</span>}
               {t.country && <span className="badge b-neu">{t.country}</span>}
-              {t.tags.map((g) => <span key={g} className="badge b-pk">{g}</span>)}
+              {t.tags.map((g) => {
+                // Tag yang masuk genre hub ditautkan ke /genre/{slug}; tag lain tetap label biasa.
+                const hub = genresOfTags([g])[0];
+                return hub ? <Link key={g} className="badge b-pk" href={`/genre/${hub.slug}`}>{g}</Link> : <span key={g} className="badge b-pk">{g}</span>;
+              })}
               <span className="badge b-neu">{type === "film" ? (t.runtimeMinutes ? `${t.runtimeMinutes} menit` : "Film") : `${t.totalEpisodes ?? released} episode`}</span>
             </div>
             <div style={{ margin: "4px 0 12px" }}><FavButton titleId={t.id} /></div>

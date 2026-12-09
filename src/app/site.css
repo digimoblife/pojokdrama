@@ -336,3 +336,16 @@ a.upb:hover{filter:brightness(1.05)}
 .pnum.on{background:var(--pr);color:var(--on);border-color:var(--pr)}
 .pgap{color:var(--mu);padding:0 2px}
 @media (max-width:560px){.pager{gap:6px}.pager .btn{padding:0 12px}.pager .pw{display:none}.pnum{min-width:34px;height:34px}}
+
+/* Hub (genre, tahun, status) */
+.hubl{margin-top:28px}
+.hubl h2{font-size:16px;font-weight:700;margin-bottom:10px}
+.hubl .fs{display:flex;flex-wrap:wrap;gap:8px}
+.genrel{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.genrel a{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;background:var(--sf);border:1px solid var(--bd);height:100%}
+.genrel a:hover{border-color:var(--pr)}
+.genrel b{font-size:17px}
+.genrel span{font-size:13px}
+footer .fhub{margin-bottom:6px}
+footer .fhub b{color:var(--tx);font-weight:700}
+.meta a.badge:hover{text-decoration:underline}
