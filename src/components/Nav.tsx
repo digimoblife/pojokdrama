@@ -97,7 +97,7 @@ export function Nav({ counts }: { counts: Counts }) {
                 <Link className="avatar" href="/akun" aria-label="Profil">{me.user.name.charAt(0).toUpperCase()}</Link>
               </>
             ) : (
-              <Link className="btn pri" href={path.startsWith("/masuk") ? "/masuk" : `/masuk?next=${encodeURIComponent(path)}`}>Masuk</Link>
+              <Link className="btn pri" href={path.startsWith("/masuk") || path.startsWith("/_") ? "/masuk" : `/masuk?next=${encodeURIComponent(path)}`}>Masuk</Link>
             )}
             <Link className="iconbtn premm" href="/harga" aria-label="Premium"><Icon name="crown" /></Link>
             <button className="iconbtn" onClick={toggleTheme} aria-label="Ganti tema">

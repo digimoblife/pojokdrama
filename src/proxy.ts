@@ -4,19 +4,23 @@ import { botName } from "@/lib/analytics-core";
 import { SITE_URL } from "@/lib/config";
 
 const TITLE_PATH = /^\/(series|film)\/([^/]+)$/;
+const NOT_FOUND_PATH = "/_judul-tidak-ditemukan";
 
 /* Hitung kunjungan crawler ke halaman publik (PRD 10.3). Sebagian besar bot tidak menjalankan JavaScript,
-   jadi tidak terlihat oleh skrip analitik. Untuk pengunjung manusia proxy ini tidak melakukan apa-apa,
-   kecuali slug judul lama yang sudah dialihkan (judul ganda yang digabung): dibalas 301 ke slug baru. */
+   jadi tidak terlihat oleh skrip analitik. Selain itu, halaman judul diperiksa sebelum dirender:
+   slug lama (judul ganda yang digabung) dibalas 301 ke slug baru, slug yang tidak ada dibalas 404. */
 export async function proxy(req: NextRequest, event: NextFetchEvent) {
   const m = TITLE_PATH.exec(req.nextUrl.pathname);
   if (m && (req.method === "GET" || req.method === "HEAD")) {
     let slug = m[2];
     try { slug = decodeURIComponent(slug); } catch {}
-    const { redirectTarget } = await import("@/lib/title-redirects");
-    const to = await redirectTarget(slug);
+    const { resolveTitleRoute } = await import("@/lib/title-redirects");
+    const r = await resolveTitleRoute(m[1] as "film" | "series", slug);
     // Alamat mutlak dari SITE_URL (bukan host internal 127.0.0.1); query (?ep=3) ikut dibawa.
-    if (to && to !== req.nextUrl.pathname) return NextResponse.redirect(new URL(to + req.nextUrl.search, SITE_URL), 301);
+    if (r.kind === "redirect" && r.to !== req.nextUrl.pathname) return NextResponse.redirect(new URL(r.to + req.nextUrl.search, SITE_URL), 301);
+    // Judul tidak ada: arahkan ke path tanpa rute supaya app/not-found.tsx dirender dengan status 404 asli
+    // (halaman judul sendiri sudah streaming, jadi notFound() di sana hanya bisa membalas 200 + noindex).
+    if (r.kind === "missing") return NextResponse.rewrite(new URL(NOT_FOUND_PATH, req.url));
   }
   if (req.method === "GET") {
     const bot = botName(req.headers.get("user-agent") ?? "");
