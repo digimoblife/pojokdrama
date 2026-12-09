@@ -198,7 +198,7 @@ test("kategori dipisah titik koma (;) dikenali seperti |", () => {
   assert.ok(!("error" in r));
   if ("error" in r) return;
   assert.equal(r.titles[0].category, "Drama China");
-  assert.deepEqual(r.titles[0].tags, ["Fantasy", "mystery", "Wuxia"]);
+  assert.deepEqual(r.titles[0].tags, ["Fantasy", "Mystery", "Wuxia"]);
 });
 
 test("pemeran dipisah titik koma dipecah per orang", () => {
@@ -206,4 +206,35 @@ test("pemeran dipisah titik koma dipecah per orang", () => {
   assert.ok(!("error" in r));
   if ("error" in r) return;
   assert.deepEqual(r.titles[0].cast, ["Peng Yu Chang - Zhang Chu Lan", "Neo Hou - Wang Ye"]);
+});
+
+test("kategori dengan metadata mentah: tag bersih, tanggal rilis diambil, sutradara dirapikan", () => {
+  const kat = "Drama Korea|Comedy|crime|Crime Release Date: September 6|2025 -- Runtime: Saturday & Sunday 21:10 Language: Korean Country: South Korea";
+  const r = parseImport(`judul,tahun,kategori,sutradara,episode,url_video_480\nQ,2025,"${kat}","Writer: Kim A Network: MBN",1,${u("q1")}`, "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.deepEqual(r.titles[0].tags, ["Comedy", "Crime"]);
+  assert.equal(r.titles[0].releaseDate, "2025-09-06");
+  assert.equal(r.titles[0].director, null);
+});
+
+test("metadata mentah: rentang tanggal, Mystery / Thriller, dan tanggal_rilis kolom tetap diutamakan", () => {
+  const kat = "Drama Korea|Romance|mystery|Mystery / Thriller Release Date: September 10 - October 1|2025 Runtime: Language: Korean";
+  const a = parseImport(`${H}\nR,2025,"${kat}",1,${u("r1")},${u("r1b")}`, "csv");
+  assert.ok(!("error" in a));
+  if ("error" in a) return;
+  assert.deepEqual(a.titles[0].tags, ["Romance", "Mystery", "Thriller"]);
+  assert.equal(a.titles[0].releaseDate, "2025-09-10");
+  const b = parseImport(`judul,tahun,kategori,episode,url_video_480,tanggal_rilis\nR,2025,"${kat}",1,${u("r2")},2025-09-12`, "csv");
+  assert.ok(!("error" in b));
+  if ("error" in b) return;
+  assert.equal(b.titles[0].releaseDate, "2025-09-12");
+});
+
+test("sutradara bercampur daftar nama dan tag berkoma dirapikan", () => {
+  const r = parseImport(`judul,tahun,kategori,sutradara,url_video_480\nS,2025,"Film Thailand|Romance, Comedy|Political Duration: 50 min.","A B, C D Director: E F",${u("s")}`, "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.deepEqual(r.titles[0].tags, ["Romance", "Comedy", "Political"]);
+  assert.equal(r.titles[0].director, "E F");
 });

@@ -101,6 +101,43 @@ const normKey = (k: string) => {
 };
 
 /** Pemeran dipisah koma, atau titik koma bila ada (mis. "A - Peran; B - Peran"). */
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const META = /\s*(?:Release Date|Runtime|Duration|Language|Country|Episodes|Network|Writer|Screenwriter|Director|Broadcast)\s*:.*$/i;
+
+/** Kolom kategori hasil salin dari situs lain sering membawa metadata mentah, misalnya
+    "Youth Release Date: September 13" | "2025 -- Runtime: Sat 22:40 Language: Korean Country: South Korea".
+    Ambil tanggal rilisnya (bila ada), lalu sisakan nama genre saja: tanpa metadata, tanpa potongan angka,
+    kapitalisasi seragam (crime menjadi Crime), dan tanpa duplikat. */
+export function cleanKategori(raw: string): { tokens: string[]; releaseDate: string | null } {
+  let releaseDate: string | null = null;
+  const m = /Release Date:\s*([A-Za-z]{3,})\.?\s+(\d{1,2})\b[^|;\d]*?(?:[-–][^|;]*?)?[\s,|;]*(\d{4})/i.exec(raw);
+  if (m) {
+    const mo = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase());
+    if (mo >= 0) releaseDate = parseReleaseDate(`${m[3]}-${mo + 1}-${m[2]}`);
+  }
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+  for (const part of raw.split(/[|;]/)) {
+    for (const piece of part.replace(META, "").split(/\s*,\s*|\s+\/\s+/)) {
+      const x = piece.trim();
+      if (!x || /^[\d\s\-–.,:]/.test(x) || x.length > 40) continue;
+      const tag = /[a-z]/.test(x) && x === x.toLowerCase() ? x.replace(/\b\w/g, (c) => c.toUpperCase()) : x;
+      if (seen.has(tag.toLowerCase())) continue;
+      seen.add(tag.toLowerCase());
+      tokens.push(tag);
+    }
+  }
+  return { tokens, releaseDate };
+}
+
+/** "Writer: Kim A Network: MBN" atau "Director: Kim A" menjadi "Kim A" / null. */
+export function cleanDirector(v: string): string | null {
+  const md = /\bDirector\s*:\s*(.+)$/i.exec(v);
+  const s = md ? md[1] : v;
+  if (/^\s*(?:Writer|Screenwriter|Network)\s*:/i.test(s)) return null;
+  return s.replace(META, "").trim() || null;
+}
+
 export function splitCast(v: string): string[] {
   return v.split(v.includes(";") ? ";" : ",").map((x) => x.trim()).filter(Boolean);
 }
@@ -158,7 +195,8 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     const line = i + firstLine;
     const errs: string[] = [];
     const judul = (o.judul ?? "").trim();
-    const tokens = String(o.kategori ?? "").split(/[|;]/).map((x) => x.trim()).filter(Boolean);
+    const kat = cleanKategori(String(o.kategori ?? ""));
+    const tokens = kat.tokens;
     const matches = tokens.filter((x) => cm.has(x.toLowerCase()));
     const category: Category = matches.length ? cm.get(matches[0].toLowerCase())! : "Lainnya";
     // Tahun longgar: "2016", "2016.0", "2016-2017", "(2016)". Bila kosong/tidak terbaca, ambil dari
@@ -170,7 +208,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     };
     const fromTahun = yr(o.tahun);
     const yearNote = fromTahun ? "" : (o.tahun ?? "").trim() ? `Tahun "${String(o.tahun).slice(0, 20)}" tidak terbaca` : "Tahun kosong";
-    const guessed = fromTahun ?? yr(o.tanggal_rilis) ?? tokens.map(yr).find((y) => y) ?? null;
+    const guessed = fromTahun ?? yr(o.tanggal_rilis) ?? String(o.kategori ?? "").split(/[|;]/).map((x) => x.trim()).filter((x) => /^\d{4}$/.test(x)).map(yr).find((y) => y) ?? null;
     const year = guessed ?? now.getFullYear();
     // Kategori Film selalu film: nomor episode yang terisi diabaikan (diberi peringatan).
     const rawEp = (o.episode ?? "").trim();
@@ -225,7 +263,8 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     t.rows++;
     t.episodes.push({ number: ep === "" ? 0 : parseInt(ep, 10), url480: u4, url720: u7 });
     if (!t.overview && o.sinopsis) t.overview = o.sinopsis;
-    if (!t.director && o.sutradara) t.director = o.sutradara;
+    if (!t.director && o.sutradara) t.director = cleanDirector(o.sutradara);
+    if (!o.tanggal_rilis && kat.releaseDate && !t.releaseDate) t.releaseDate = kat.releaseDate;
     if (!t.cast.length && o.pemeran) t.cast = splitCast(o.pemeran);
     if (o.url_poster) {
       if (HTTP.test(o.url_poster)) { if (!t.posterUrl) t.posterUrl = o.url_poster; } else t.badPoster = true;
