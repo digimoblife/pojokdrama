@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
 import { Select } from "./Select";
+import { localPos, markDone, saveProg } from "@/lib/progress";
 
 type Quality = "480" | "720";
 type Me = { role: "guest" | "free" | "premium"; quota: { used: number; limit: number | null }; freeEpisodes: number; freeQuota: number };
@@ -17,8 +18,8 @@ const fmt = (s: number) => {
 };
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
-export function Player({ titleId, type, episode, hue, label, letter, poster, nextHref, autoStart, single = false }: {
-  titleId: number; type: "film" | "series"; episode: number; hue: number; label: string; letter: string; poster?: string | null;
+export function Player({ titleId, slug, name, type, episode, hue, label, letter, poster, nextHref, autoStart, single = false }: {
+  titleId: number; slug: string; name: string; type: "film" | "series"; episode: number; hue: number; label: string; letter: string; poster?: string | null;
   nextHref: string | null; autoStart: boolean;
   /** 480 dan 720 memakai berkas yang sama: satu kualitas saja, tanpa pilihan 480p/720p. */
   single?: boolean;
@@ -41,8 +42,22 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
   const [auto, setAuto] = useState(true);
   const [full, setFull] = useState(false);
   const [committed, setCommitted] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  const [fx, setFx] = useState<{ side: "l" | "r"; n: number } | null>(null);
+  const [out, setOut] = useState(false);
+  const [miniOff, setMiniOff] = useState(false);
+  const [resumeAt, setResumeAt] = useState(0);
+  const sw = useRef<HTMLDivElement>(null);
+  const tap = useRef({ t: 0, side: "" as "" | "l" | "r" | "c", timer: 0, fxTimer: 0 });
   // Nilai yang dibaca timer dan event tanpa memicu render ulang.
-  const r = useRef({ watched: 0, lastT: 0, pos: -1, seekTo: 0, retried: false, sess: null as Sess | null });
+  const r = useRef({ watched: 0, lastT: 0, pos: -1, seekTo: 0, retried: false, sess: null as Sess | null, lastSave: 0, done: false, autoFull: false });
+
+  const coarse = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const enterFull = useCallback(() => {
+    const el = box.current;
+    if (el?.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else (video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.(); // iPhone: hanya video yang bisa layar penuh
+  }, []);
 
   const premium = me?.role === "premium";
 
@@ -53,14 +68,17 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
       .then((d: Me | null) => {
         if (!live || !d) return;
         setMe(d);
+        { const t = localPos(titleId, episode); if (t > 5) setResumeAt(t); }
         try {
           if (localStorage.getItem("autoplay") === "0") setAuto(false);
+          const sp = Number(localStorage.getItem("speed"));
+          if (SPEEDS.includes(sp)) setSpeed(sp);
           if (!single && d.role === "premium" && localStorage.getItem("quality") === "720") setQuality("720");
         } catch {}
       })
       .catch(() => {});
     return () => { live = false; };
-  }, [titleId, single]);
+  }, [titleId, episode, single]);
 
   const beat = useCallback(async (stopped = false): Promise<"ok" | "revoked" | null> => {
     const s = r.current.sess, v = video.current;
@@ -106,12 +124,13 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
     }
     const s = { id: d.sessionId, commitSeconds: d.commitSeconds };
     r.current.sess = s; setSess(s);
-    r.current.seekTo = at || d.resumeAt || 0;
+    r.current.seekTo = at || d.resumeAt || localPos(titleId, episode) || 0;
     setQuality(q);
     setMe((m) => (m ? { ...m, quota: d.quota } : m));
     const v = video.current!;
     v.src = d.playUrl;
     v.playbackRate = speed;
+    try { const sv = Number(localStorage.getItem("volume")); if (localStorage.getItem("volume") !== null && sv >= 0 && sv <= 1) v.volume = sv; } catch {}
     v.play().catch(() => {});
   }, [busy, premium, titleId, type, episode, speed]);
 
@@ -124,20 +143,81 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
     return () => { clearInterval(id); removeEventListener("pagehide", onHide); };
   }, [sess, beat]);
 
+  // Simpan progres tonton di perangkat (untuk "Lanjutkan Menonton" dan tanda episode ditonton).
+  const saveNow = useCallback(() => {
+    const v = video.current;
+    if (!v || r.current.done || !isFinite(v.duration) || v.currentTime < 5) return;
+    saveProg({ id: titleId, slug, type, title: name, poster: poster ?? null, hue }, episode, v.currentTime, v.duration);
+    r.current.lastSave = Date.now();
+  }, [titleId, slug, type, name, poster, hue, episode]);
+  useEffect(() => {
+    const f = () => saveNow();
+    addEventListener("pagehide", f);
+    return () => { removeEventListener("pagehide", f); saveNow(); };
+  }, [saveNow]);
+
+  const finishEp = useCallback(() => {
+    if (r.current.done) return;
+    r.current.done = true;
+    markDone({ id: titleId, slug, type, title: name, poster: poster ?? null, hue }, episode, type === "series" && nextHref ? episode + 1 : null);
+  }, [titleId, slug, type, name, poster, hue, episode, nextHref]);
+
   // Pindah episode di dalam aplikasi: laporkan sesi lama berhenti.
   useEffect(() => () => { if (r.current.sess) beat(true); }, [beat]);
 
   // Putar otomatis setelah pindah dari episode sebelumnya (?play=1).
   const autoDone = useRef(false);
   useEffect(() => {
-    if (autoStart && me && !autoDone.current) { autoDone.current = true; start(me.role === "premium" ? quality : "480"); }
-  }, [autoStart, me, start, quality]);
+    if (autoStart && me && !autoDone.current) { autoDone.current = true; start(me.role === "premium" ? quality : "480");
+      try { if (sessionStorage.getItem("pd_full") === "1") { sessionStorage.removeItem("pd_full"); enterFull(); } } catch {}
+    }
+  }, [autoStart, me, start, quality, enterFull]);
 
   useEffect(() => {
-    const f = () => setFull(document.fullscreenElement === box.current);
+    const f = () => {
+      const on = document.fullscreenElement === box.current;
+      setFull(on);
+      if (coarse()) {
+        // Layar penuh di HP selalu landscape; keluar layar penuh melepas kuncinya.
+        try { if (on) (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape")?.catch(() => {}); else screen.orientation?.unlock?.(); } catch {}
+      }
+      if (!on) r.current.autoFull = false;
+    };
     document.addEventListener("fullscreenchange", f);
-    return () => document.removeEventListener("fullscreenchange", f);
+    // Putar HP ke landscape saat menonton: masuk layar penuh; kembali ke portrait: keluar (hanya bila kita yang memasukkan).
+    const so = typeof screen !== "undefined" ? screen.orientation : undefined;
+    const rot = () => {
+      if (!coarse() || !so) return;
+      const land = so.type.startsWith("landscape");
+      if (land && r.current.sess && !document.fullscreenElement) { r.current.autoFull = true; enterFull(); }
+      else if (!land && r.current.autoFull && document.fullscreenElement) { r.current.autoFull = false; document.exitFullscreen().catch(() => {}); }
+    };
+    so?.addEventListener?.("change", rot);
+    return () => { document.removeEventListener("fullscreenchange", f); so?.removeEventListener?.("change", rot); };
+  }, [enterFull]);
+
+  // Mini player: saat pemutar tergulir keluar layar (HP), video menempel di pojok kanan bawah.
+  useEffect(() => {
+    const el = sw.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([en]) => { setOut(!en.isIntersecting); if (en.isIntersecting) setMiniOff(false); }, { threshold: 0.05 });
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
+  const isMini = out && !!sess && !full && !miniOff;
+
+  // Hitung mundur episode berikutnya.
+  const goNext = useCallback(() => {
+    if (!nextHref) return;
+    try { if (document.fullscreenElement) sessionStorage.setItem("pd_full", "1"); } catch {}
+    router.push(`${nextHref}&play=1`);
+  }, [nextHref, router]);
+  useEffect(() => {
+    if (count === null) return;
+    if (count <= 0) { goNext(); return; }
+    const id = setTimeout(() => setCount((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [count, goNext]);
 
   const toggle = () => {
     const v = video.current!;
@@ -154,7 +234,30 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
   };
   const fullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else box.current?.requestFullscreen?.().catch(() => {});
+    else enterFull();
+  };
+  const scrollBack = () => box.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  /** Ketuk 1x = putar/jeda. HP: ketuk 2x kiri/kanan = mundur/maju 10 detik, ketuk 2x tengah = layar penuh. */
+  const onScreenTap = (e: React.MouseEvent<HTMLVideoElement>) => {
+    if (isMini) { scrollBack(); return; }
+    if (!sess) return;
+    if (!coarse()) { toggle(); return; }
+    const rc = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rc.left) / rc.width;
+    const side = x < 0.35 ? "l" : x > 0.65 ? "r" : "c";
+    const now = Date.now(), tp = tap.current;
+    window.clearTimeout(tp.timer);
+    if (now - tp.t < 320 && tp.side === side) {
+      if (side === "c") { tp.t = 0; fullscreen(); return; }
+      tp.t = now;
+      seek(video.current!.currentTime + (side === "r" ? 10 : -10));
+      setFx((f) => (f && f.side === side ? { side, n: f.n + 10 } : { side, n: 10 }));
+      window.clearTimeout(tp.fxTimer);
+      tp.fxTimer = window.setTimeout(() => setFx(null), 700);
+      return;
+    }
+    tp.t = now; tp.side = side;
+    tp.timer = window.setTimeout(toggle, 300);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if ((e.target as HTMLElement).closest("input,select,a")) return;
@@ -192,13 +295,14 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
 
   return (
     <div className={`player${full ? " full" : ""}`} ref={box} style={{ "--h": hue } as CSSProperties} tabIndex={-1} onKeyDown={onKey}>
-      <div className="screen">
+      <div className="sw" ref={sw}>
+      <div className={`screen${isMini ? " mini" : ""}`}>
         <video
           ref={video} preload="none" playsInline className={sess ? "on" : ""}
-          onClick={toggle}
+          onClick={onScreenTap}
           onPlay={() => setPlaying(true)}
           onPlaying={() => { r.current.retried = false; }}
-          onPause={() => setPlaying(false)}
+          onPause={() => { setPlaying(false); saveNow(); }}
           onLoadedMetadata={(e) => {
             const v = e.currentTarget; setDur(v.duration);
             const t = r.current.seekTo; r.current.seekTo = 0;
@@ -211,6 +315,8 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
             r.current.lastT = v.currentTime;
             r.current.pos = v.currentTime;
             setTime(v.currentTime);
+            if (!r.current.done && v.duration > 60 && v.duration - v.currentTime < 20) finishEp();
+            else if (Date.now() - r.current.lastSave > 5000) saveNow();
             // Ambang kuota: lapor segera saat tercapai agar status "terpakai" tampil.
             const s = r.current.sess;
             if (s && !committed && r.current.watched >= s.commitSeconds) { setCommitted(true); beat(); }
@@ -219,7 +325,8 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
           onVolumeChange={(e) => { setVol(e.currentTarget.volume); setMuted(e.currentTarget.muted); }}
           onEnded={() => {
             beat();
-            if (auto && nextHref) router.push(`${nextHref}&play=1`);
+            finishEp();
+            if (auto && nextHref) setCount(5);
           }}
           onError={() => {
             // Token kedaluwarsa atau sesi dicabut di server: minta token baru sekali (tanpa kuota tambahan).
@@ -245,7 +352,26 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
             <button className="playbig" onClick={toggle} aria-label="Putar" disabled={busy}>{busy ? <span className="spin" /> : <Icon name="play" />}</button>
           </>
         )}
-        <div className="cap"><span>{label}</span>{sess && !single && <span>{quality}p</span>}</div>
+        <div className="cap"><span>{label}</span>{sess && !single && <span>{quality}p</span>}{!sess && resumeAt > 5 && <span>Lanjut dari {fmt(resumeAt)}</span>}</div>
+        {fx && <div className={`tapfx ${fx.side}`} aria-hidden="true">{fx.side === "l" ? "« " : ""}{fx.n} dtk{fx.side === "r" ? " »" : ""}</div>}
+        {isMini && (
+          <div className="minictl">
+            <button aria-label={playing ? "Jeda" : "Putar"} onClick={(e) => { e.stopPropagation(); toggle(); }}><Icon name={playing ? "pause" : "play"} /></button>
+            <button aria-label="Tutup pemutar mini" onClick={(e) => { e.stopPropagation(); video.current?.pause(); setMiniOff(true); }}><Icon name="x" /></button>
+          </div>
+        )}
+        {count !== null && nextHref && (
+          <div className="nextup" role="dialog" aria-label="Episode berikutnya">
+            <div>
+              <span className="badge b-pk">Berikutnya</span>
+              <h2>Episode {episode + 1} dimulai dalam {count} detik</h2>
+              <div className="pacts">
+                <button className="btn pri lg" onClick={goNext}>Putar sekarang</button>
+                <button className="btn gh lg" onClick={() => setCount(null)}>Batal</button>
+              </div>
+            </div>
+          </div>
+        )}
         {b && (
           <div className="pblock" role="dialog" aria-label={b.h}>
             <div>
@@ -258,6 +384,7 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
           </div>
         )}
       </div>
+      </div>
       <div className="ctl">
         <button className="btn gh sq" onClick={toggle} aria-label={playing ? "Jeda" : "Putar"} disabled={busy}><Icon name={playing ? "pause" : "play"} /></button>
         <span className="tm">{fmt(time)} / {fmt(dur)}</span>
@@ -269,14 +396,14 @@ export function Player({ titleId, type, episode, hue, label, letter, poster, nex
           </button>
           <input className="rng" type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} aria-label="Volume"
             style={{ "--p": `${(muted ? 0 : vol) * 100}%` } as CSSProperties}
-            onChange={(e) => { const v = video.current!; v.volume = Number(e.target.value); v.muted = v.volume === 0; }} />
+            onChange={(e) => { const v = video.current!; v.volume = Number(e.target.value); v.muted = v.volume === 0; try { localStorage.setItem("volume", String(v.volume)); } catch {} }} />
         </span>
         {!single && <span className="seg" role="group" aria-label="Kualitas">
           <button className={quality === "480" ? "on" : ""} aria-pressed={quality === "480"} onClick={() => pickQuality("480")}>480p</button>
           <button className={quality === "720" ? "on" : ""} aria-pressed={quality === "720"} onClick={() => pickQuality("720")}><Icon name={premium ? "crown" : "lock"} />720p</button>
         </span>}
         <Select className="spd" ariaLabel="Kecepatan" value={String(speed)} options={SPEEDS.map((s) => ({ value: String(s), label: `${s}x` }))}
-          onChange={(v) => { const s = Number(v); setSpeed(s); if (video.current) video.current.playbackRate = s; }} />
+          onChange={(v) => { const s = Number(v); setSpeed(s); try { localStorage.setItem("speed", String(s)); } catch {} if (video.current) video.current.playbackRate = s; }} />
         {nextHref && <Link className="btn gh sq" href={`${nextHref}&play=1`} aria-label="Episode berikutnya" title="Episode berikutnya"><Icon name="next" /></Link>}
         <button className="btn gh sq" onClick={fullscreen} aria-label={full ? "Keluar layar penuh" : "Layar penuh"}><Icon name={full ? "shrink" : "expand"} /></button>
       </div>

@@ -58,7 +58,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
       </div>
       <div className="dgrid">
         <div>
-          <Player key={`${t.id}:${cur}`} titleId={t.id} type={type} episode={cur} hue={hue} label={label} letter={t.title.charAt(0)} poster={posterSrc(t.posterPath)}
+          <Player key={`${t.id}:${cur}`} titleId={t.id} slug={t.slug} name={t.title} type={type} episode={cur} hue={hue} label={label} letter={t.title.charAt(0)} poster={posterSrc(t.posterPath)}
             nextHref={type === "series" && cur < released ? titleHref(t, cur + 1) : null} autoStart={play} single={single} />
           <div className="info">
             <h1>Nonton {t.title} ({t.year}) Sub Indo</h1>
@@ -87,7 +87,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
             <p className="mu" style={{ fontSize: 13 }}>
               {t.seriesState === "ongoing" ? `${released} dari ${t.totalEpisodes} episode sudah tayang` : `${t.totalEpisodes ?? released} episode`}. Tamu dan akun gratis: episode 1 sampai {FREE_EPISODES}, selanjutnya khusus premium.
             </p>
-            <EpisodeList cur={cur} items={Array.from({ length: t.totalEpisodes ?? released }, (_, i) => i + 1).map((n) => ({
+            <EpisodeList titleId={t.id} cur={cur} items={Array.from({ length: t.totalEpisodes ?? released }, (_, i) => i + 1).map((n) => ({
               n, href: titleHref(t, n), state: n > released ? "unreleased" as const : n > FREE_EPISODES ? "prem" as const : "free" as const,
             }))} />
           </aside>

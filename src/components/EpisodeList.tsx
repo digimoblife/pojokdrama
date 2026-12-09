@@ -2,13 +2,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
+import { parseAll, useProgRaw } from "@/lib/progress";
 
 export type Ep = { n: number; href: string; state: "unreleased" | "free" | "prem" };
 
 /* Daftar episode. Halaman serialnya di-cache untuk semua pengunjung, jadi status premium diambil di klien:
    pengguna premium tidak melihat gembok dan label "khusus premium". */
-export function EpisodeList({ items, cur }: { items: Ep[]; cur: number }) {
+export function EpisodeList({ items, cur, titleId }: { items: Ep[]; cur: number; titleId: number }) {
   const [premium, setPremium] = useState(false);
+  const raw = useProgRaw();
+  const done = parseAll(raw)[titleId]?.done ?? [];
   useEffect(() => {
     let live = true;
     const load = () => fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
@@ -26,8 +29,8 @@ export function EpisodeList({ items, cur }: { items: Ep[]; cur: number }) {
         if (state === "unreleased") return <button key={n} className="ep lock" disabled title="Belum tayang">{n}</button>;
         const locked = state === "prem" && !premium;
         return (
-          <Link key={n} href={href} className={`ep ${locked ? "prem" : ""} ${n === cur ? "on" : ""}`} aria-current={n === cur ? "true" : undefined}
-            title={locked ? "Khusus premium" : undefined} aria-label={locked ? `Episode ${n}, khusus premium` : undefined}>
+          <Link key={n} href={href} className={`ep ${locked ? "prem" : ""} ${n === cur ? "on" : ""} ${done.includes(n) ? "seen" : ""}`} aria-current={n === cur ? "true" : undefined}
+            title={locked ? "Khusus premium" : undefined} aria-label={locked ? `Episode ${n}, khusus premium` : done.includes(n) ? `Episode ${n}, sudah ditonton` : undefined}>
             {n}{locked && <Icon name="lock" />}
           </Link>
         );

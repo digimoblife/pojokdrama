@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Icon } from "./Icon";
+import { SearchBox } from "./SearchBox";
 import { CATEGORIES } from "@/db/schema";
 
 type Counts = Record<string, number>;
@@ -25,16 +26,6 @@ function toggleTheme() {
   const next = el.dataset.theme === "dark" ? "light" : "dark";
   el.dataset.theme = next;
   try { localStorage.setItem("theme", next); } catch {}
-}
-
-function SearchForm({ id, autoFocus }: { id: string; autoFocus?: boolean }) {
-  const params = useSearchParams();
-  return (
-    <>
-      <label className="sr" htmlFor={id}>Cari judul</label>
-      <input id={id} name="q" placeholder="Cari judul drama atau film" defaultValue={params.get("q") ?? ""} autoFocus={autoFocus} />
-    </>
-  );
 }
 
 type MeNav = { user: { name: string; premium: boolean; lifetime: boolean; premiumUntil: string | null } | null };
@@ -95,7 +86,7 @@ export function Nav({ counts }: { counts: Counts }) {
           </nav>
           <form className="search" role="search" onSubmit={goSearch}>
             <Icon name="search" />
-            <Suspense fallback={<input name="q" placeholder="Cari judul drama atau film" />}><SearchForm id="q" /></Suspense>
+            <Suspense fallback={<input name="q" placeholder="Cari judul drama atau film" />}><SearchBox id="q" /></Suspense>
           </form>
           <div className="right">
             {me?.user ? (
@@ -138,7 +129,7 @@ export function Nav({ counts }: { counts: Counts }) {
             <h2>Cari judul</h2>
             <form onSubmit={goSearch}>
               <label className="fld">Judul drama atau film
-                <Suspense fallback={<input name="q" />}><SearchForm id="qm" autoFocus /></Suspense>
+                <Suspense fallback={<input name="q" />}><SearchBox id="qm" autoFocus onDone={() => setSearchOpen(false)} /></Suspense>
               </label>
               <div className="acts"><button className="btn pri lg" type="submit">Cari</button></div>
             </form>
@@ -146,12 +137,13 @@ export function Nav({ counts }: { counts: Counts }) {
         </div>
       )}
 
-      <nav className="bn" aria-label="Navigasi bawah">
+      <nav className="bn five" aria-label="Navigasi bawah">
         <Link href="/" className={path === "/" ? "on" : ""}><Icon name="home" />Beranda</Link>
         <button className={menu ? "on" : ""} onClick={() => setMenu((m) => !m)}><Icon name="grid" />Kategori</button>
         <button onClick={() => setSearchOpen(true)}><Icon name="search" />Cari</button>
+        <Link href={me?.user ? "/akun/favorit" : "/masuk?next=%2Fakun%2Ffavorit"} className={path.startsWith("/akun/favorit") ? "on" : ""}><Icon name="heart" />Favorit</Link>
         {me?.user
-          ? <Link href="/akun" className={path.startsWith("/akun") ? "on" : ""}><Icon name="user" />Profil</Link>
+          ? <Link href="/akun" className={path.startsWith("/akun") && !path.startsWith("/akun/favorit") ? "on" : ""}><Icon name="user" />Akun</Link>
           : <Link href="/masuk" className={path === "/masuk" ? "on" : ""}><Icon name="user" />Masuk</Link>}
       </nav>
     </>

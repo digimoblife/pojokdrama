@@ -79,11 +79,58 @@ export async function featuredSeries() {
   return r ? { card: toCard({ ...r.t, released: r.released }), overview: r.t.overview ?? "" } : null;
 }
 
-export async function listTitles(opts: { category?: Category; q?: string }) {
+export type CatalogFilters = { category?: Category; q?: string; tipe?: "film" | "series"; status?: "ongoing" | "complete"; tahun?: number; genre?: string };
+
+export async function listTitles(opts: CatalogFilters) {
   const conds = [published];
   if (opts.category) conds.push(eq(titles.category, opts.category));
   if (opts.q) conds.push(ilike(titles.title, `%${opts.q.replace(/[%_\\]/g, "\\$&")}%`));
+  if (opts.tipe) conds.push(eq(titles.type, opts.tipe));
+  if (opts.status) conds.push(eq(titles.seriesState, opts.status));
+  if (opts.tahun) conds.push(eq(titles.year, opts.tahun));
+  if (opts.genre) conds.push(sql`${titles.tags} @> ${JSON.stringify([opts.genre])}::jsonb`);
   return select(and(...conds), newestFirst);
+}
+
+/** Pilihan chip filter katalog: genre terbanyak dan tahun terbaru yang benar-benar ada isinya. */
+export async function catalogFacets() {
+  const [g, y] = await Promise.all([
+    db.execute(sql`select tag, count(*)::int as n from titles, jsonb_array_elements_text(tags) as tag where status = 'published' group by tag order by n desc, tag limit 14`),
+    db.select({ y: titles.year }).from(titles).where(published).groupBy(titles.year).orderBy(desc(titles.year)).limit(8),
+  ]);
+  return {
+    genres: (g as unknown as { tag: string }[]).map((r) => r.tag),
+    years: (y as { y: number }[]).map((r) => r.y),
+  };
+}
+
+export type Mini = { id: number; href: string; title: string; poster: string | null; hue: number; sub: string; year: number; category: string };
+export const toMini = (t: TitleCard, ep?: number): Mini => ({ id: t.id, href: titleHref(t, ep), title: t.title, poster: t.poster, hue: t.hue, sub: posterSub(t), year: t.year, category: t.category });
+
+/** Saran pencarian cepat (judul diawali kata kunci lebih dulu, lalu yang memuatnya). */
+export async function searchSuggest(q: string, n = 6) {
+  const like = q.replace(/[%_\\]/g, "\\$&");
+  const rows = await db.select({ t: titles, released: releasedSql }).from(titles)
+    .where(and(published, ilike(titles.title, `%${like}%`)))
+    .orderBy(sql`(${titles.title} ilike ${like + "%"}) desc`, ...newestFirst).limit(n);
+  return rows.map((r) => toCard({ ...r.t, released: r.released }));
+}
+
+/** Judul mirip: kategori sama, diurutkan menurut jumlah genre yang sama. */
+export async function similarTitles(id: number, n = 14) {
+  const [t] = await db.select({ category: titles.category, tags: titles.tags }).from(titles).where(eq(titles.id, id)).limit(1);
+  if (!t) return [];
+  const overlap = sql`(select count(*) from jsonb_array_elements_text(${titles.tags}) x where x in (select jsonb_array_elements_text(${JSON.stringify(t.tags)}::jsonb)))`;
+  return select(and(published, eq(titles.category, t.category), sql`${titles.id} <> ${id}`), [sql`${overlap} desc`, ...newestFirst], n);
+}
+
+/** Judul paling banyak diputar 7 hari terakhir (sesi yang kuotanya tidak dikembalikan). */
+export async function popularThisWeek(n = 14) {
+  const ps = schema.playSessions;
+  const rows = await db.select({ id: ps.titleId, c: sql<number>`count(*)::int` }).from(ps)
+    .where(sql`${ps.startedAt} > now() - interval '7 days' and ${ps.quotaState} <> 'released'`)
+    .groupBy(ps.titleId).orderBy(sql`count(*) desc`).limit(n);
+  return rows.length >= 4 ? cardsByIds(rows.map((r) => r.id)) : [];
 }
 
 export async function categoryCounts(): Promise<Record<Category, number>> {

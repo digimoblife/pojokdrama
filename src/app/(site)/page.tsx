@@ -4,7 +4,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
 import { Icon } from "@/components/Icon";
 import { Poster, Row } from "@/components/Poster";
-import { byCategory, featuredSeries, latestTitles, titleHref } from "@/lib/titles";
+import { ContinueRow, SimilarRow } from "@/components/HomeRows";
+import { byCategory, featuredSeries, latestTitles, popularThisWeek, titleHref } from "@/lib/titles";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -20,8 +21,8 @@ const site = {
 };
 
 export default async function Home() {
-  const [feat, latest, kor, chn, vs, rm, fk] = await Promise.all([
-    featuredSeries(), latestTitles(14), byCategory("Drama Korea"), byCategory("Drama China"),
+  const [feat, latest, pop, kor, chn, vs, rm, fk] = await Promise.all([
+    featuredSeries(), latestTitles(14), popularThisWeek(14), byCategory("Drama Korea"), byCategory("Drama China"),
     byCategory("Variety Show"), byCategory("Running Man"), byCategory("Film Korea"),
   ]);
   return (
@@ -46,7 +47,10 @@ export default async function Home() {
           <div><Poster t={feat.card} /></div>
         </section>
       )}
+      <ContinueRow />
       <Row title="Baru Tayang" href="/katalog">{latest.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      {pop.length > 0 && <Row title="Sedang Populer Minggu Ini">{pop.map((t, i) => <Poster key={t.id} t={t} rank={i + 1} />)}</Row>}
+      <SimilarRow />
       <Row title="Drama Korea" href="/katalog?kategori=Drama%20Korea">{kor.map((t) => <Poster key={t.id} t={t} />)}</Row>
       <Row title="Drama China" href="/katalog?kategori=Drama%20China">{chn.map((t) => <Poster key={t.id} t={t} />)}</Row>
       <Row title="Variety Show" href="/katalog?kategori=Variety%20Show">{vs.map((t) => <Poster key={t.id} t={t} />)}</Row>
