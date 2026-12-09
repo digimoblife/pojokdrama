@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LEGAL_HTML, LEGAL_ORDER, LEGAL_TITLES, type LegalKey } from "@/lib/legal";
+import { LEGAL_DESCRIPTIONS, LEGAL_HTML, LEGAL_ORDER, LEGAL_TITLES, type LegalKey } from "@/lib/legal";
 
 type Props = { params: Promise<{ slug: string }> };
 const valid = (s: string): s is LegalKey => (LEGAL_ORDER as string[]).includes(s);
@@ -11,7 +11,10 @@ export const dynamicParams = false;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return valid(slug) ? { title: LEGAL_TITLES[slug] } : {};
+  if (!valid(slug)) return {};
+  const title = LEGAL_TITLES[slug], description = LEGAL_DESCRIPTIONS[slug], url = `/info/${slug}`;
+  // Tanpa openGraph sendiri: objek openGraph halaman menimpa milik layout (og:image, site_name, locale hilang).
+  return { title, description, alternates: { canonical: url } };
 }
 
 export default async function Info({ params }: Props) {

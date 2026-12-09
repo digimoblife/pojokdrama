@@ -3,7 +3,16 @@ import { CONTACT_EMAIL, FREE_EPISODES } from "./config";
 
 export type LegalKey = "syarat" | "privasi" | "refund" | "kontak" | "dmca";
 export const LEGAL_ORDER: LegalKey[] = ["syarat", "privasi", "refund", "kontak", "dmca"];
-export const LEGAL_TITLES: Record<LegalKey, string> = {"syarat": "Syarat dan Ketentuan", "privasi": "Kebijakan Privasi", "refund": "Kebijakan Refund", "kontak": "Kontak", "dmca": "DMCA dan Hak Cipta"};
+export const LEGAL_TITLES: Record<LegalKey, string> = {"syarat": "Syarat dan Ketentuan", "privasi": "Kebijakan Privasi", "refund": "Kebijakan Refund", "kontak": "Kontak", "dmca": "DMCA dan Hak Cipta"}
+
+/** Deskripsi meta tiap halaman legal (tanpa ini semua memakai deskripsi beranda, sehingga duplikat). */
+export const LEGAL_DESCRIPTIONS: Record<LegalKey, string> = {
+  syarat: "Syarat dan ketentuan memakai PojokDrama: layanan, akun, kuota tonton gratis, paket premium, pembayaran, dan batas tanggung jawab.",
+  privasi: "Kebijakan privasi PojokDrama: data yang dikumpulkan, analitik dan cookie, keamanan, berbagi data, dan hak kamu atas data pribadimu.",
+  refund: "Kebijakan refund paket premium PojokDrama: kapan refund diberikan, kapan tidak, dan proses pengajuannya.",
+  kontak: "Hubungi PojokDrama lewat email untuk pertanyaan akun, kendala pembayaran, permintaan data, atau laporan hak cipta. Respons dalam 1 sampai 2 hari kerja.",
+  dmca: "Prosedur DMCA dan laporan hak cipta di PojokDrama: cara pemilik hak mengajukan penghapusan konten dan informasi yang perlu disertakan.",
+};;
 
 /** HTML statis tepercaya yang ditulis di repo ini (bukan input pengguna). */
 export const LEGAL_HTML: Record<LegalKey, string> = {

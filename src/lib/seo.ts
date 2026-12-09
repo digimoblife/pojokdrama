@@ -6,8 +6,9 @@ import { categoryLabel } from "./seo-text";
 
 /* Pengaturan SEO yang diubah dari admin (tabel settings, kunci "seo.*"). */
 export const SEO_DEFAULTS = {
-  "seo.home_title": `${SITE_NAME} - Nonton Drama dan Film Sub Indo`,
-  "seo.home_description": "Nonton drama Korea, China, Jepang, Thailand, film, variety show, dan web drama sub indo di PojokDrama.",
+  // "drakor" dan "drama China" mengikuti kueri terbanyak di docs/keyword-research.md.
+  "seo.home_title": `${SITE_NAME}: Nonton Drakor, Drama China dan Film Sub Indo`,
+  "seo.home_description": "Nonton drakor, drama China, film Asia, variety show, dan Running Man sub indo di PojokDrama. Ongoing dan tamat, lengkap dengan sinopsis dan daftar episode.",
   /** Pola judul artikel. Variabel: {judul} {tahun} {kategori} {jenis} {label}.
       {label} = label kategori singkat ("Drakor", "Drama China"); dilepas otomatis bila title terlalu panjang. */
   "seo.title_pattern": "Nonton {label} {judul} ({tahun}) Sub Indo",
