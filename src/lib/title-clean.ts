@@ -2,33 +2,36 @@
    Sumber katalog sering menulis judul seperti "Drama Korea Voice (2017)". Bila disimpan apa adanya, judul itu
    dianggap judul baru (kunci impor: judul, tahun, kategori) dan slugnya menjadi drama-korea-voice-2017-2017,
    sehingga satu drama punya dua halaman. */
-import { CATEGORIES } from "@/db/schema";
 import { slugify } from "./slug";
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// Awalan yang dibuang: nama kategori (Drama Korea, Film China, ...) dan kata "Nonton" di depannya.
-const PREFIX = new RegExp(`^(?:nonton\\s+)?(?:${CATEGORIES.filter((c) => c !== "Lainnya").map(esc).join("|")})\\s*[:\\-–|]?\\s+`, "i");
+// Awalan label kategori yang dibuang ("Drama Korea Voice" → "Voice"), boleh didahului "Nonton".
+// "Running Man" dan "Variety Show" TIDAK termasuk: itu nama acara ("Running Man 345" harus tetap utuh).
+const LABELS = ["Drama Korea", "Drama China", "Drama Jepang", "Drama Thailand", "Film Korea", "Film China", "Film Jepang", "Film Thailand", "Web Drama"];
+const PREFIX = new RegExp(`^(?:nonton\\s+)?(?:${LABELS.join("|")})\\s*[:\\-–|]?\\s+`, "i");
 // Akhiran yang dibuang: "Sub Indo" / "Subtitle Indonesia".
 const SUFFIX_SUB = /\s*[-–|]?\s*(?:sub(?:title)?\s+indo(?:nesia)?)\s*$/i;
 
-/** Rapikan judul: buang awalan kategori dan tahun di akhir judul yang sama dengan kolom Tahun.
-    Tahun yang berbeda dari kolom Tahun dibiarkan (bisa bagian judul asli, misalnya remake). */
+/** Rapikan judul dari sumber impor:
+    - awalan label kategori dan "Nonton", akhiran "Sub Indo" dibuang
+    - tahun dalam kurung di akhir yang sama dengan kolom Tahun dibuang: "Voice (2017)" → "Voice"
+    - tahun tanpa kurung di akhir hanya dibuang bila judulnya jelas kotor (ada awalan kategori), karena
+      tahun bisa bagian judul asli: "Who Are You School 2015" tetap utuh
+    - apostrof yang hilang dipulihkan: "Yumi s Cells" → "Yumi's Cells" */
 export function cleanTitle(raw: string, year: number): string {
   let t = raw.replace(/\s+/g, " ").trim();
   const orig = t;
   t = t.replace(SUFFIX_SUB, "").trim();
+  const dirty = PREFIX.test(t) || t !== orig;
+  const noPrefix = t.replace(PREFIX, "").trim();
+  if (noPrefix) t = noPrefix;
   const y = String(year);
-  // "Judul (2017)", "Judul [2017]", "Judul - 2017", "Judul 2017", berulang: "Judul (2017) (2017)".
-  const yearTail = new RegExp(`\\s*(?:[-–|]\\s*)?(?:\\(${y}\\)|\\[${y}\\]|${y})\\s*$`);
+  const yearTail = new RegExp(dirty ? `\\s*(?:[-–|]\\s*)?(?:\\(${y}\\)|\\[${y}\\]|${y})\\s*$` : `\\s*(?:\\(${y}\\)|\\[${y}\\])\\s*$`);
   while (yearTail.test(t)) {
     const next = t.replace(yearTail, "").trim();
     if (!next) break;
     t = next;
   }
-  // Apostrof yang hilang di sumber data: "Yumi s Cells" → "Yumi's Cells" (huruf "s" berdiri sendiri setelah kata).
   t = t.replace(/\b([A-Za-z]{2,}) s\b(?=\s|$)/g, "$1's");
-  const noPrefix = t.replace(PREFIX, "").trim();
-  if (noPrefix) t = noPrefix;
   return t || orig;
 }
 

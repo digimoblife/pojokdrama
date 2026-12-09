@@ -18,6 +18,13 @@ test("cleanTitle: judul asli dibiarkan", () => {
   assert.equal(cleanTitle("Yumi s Cells 3", 2026), "Yumi's Cells 3");
   assert.equal(cleanTitle("Drama Korea Mr Sunshine", 2018), "Mr Sunshine");
   assert.equal(cleanTitle("Running Man", 2010), "Running Man");
+  assert.equal(cleanTitle("Running Man 345", 2017), "Running Man 345");
+  assert.equal(cleanTitle("Running Man Episode 320", 2016), "Running Man Episode 320");
+  assert.equal(cleanTitle("Running Man Variety Show", 2016), "Running Man Variety Show");
+  assert.equal(cleanTitle("Who Are You School 2015", 2015), "Who Are You School 2015");
+  assert.equal(cleanTitle("Obsessed 2014", 2014), "Obsessed 2014");
+  assert.equal(cleanTitle("Voice (2017)", 2017), "Voice");
+  assert.equal(cleanTitle("Drama Korea Voice 2017", 2017), "Voice");
   assert.equal(cleanTitle("Drama Korea", 2020), "Drama Korea");
   assert.equal(cleanTitle("2017", 2017), "2017");
 });
