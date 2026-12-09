@@ -3,6 +3,7 @@ import { and, eq, like, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { COUNTRY_BY_CATEGORY, type TitlePlan } from "./import";
 import { slugify } from "./slug";
+import { titleSlug } from "./title-clean";
 
 const { titles, episodes, mediaSources } = schema;
 
@@ -11,11 +12,13 @@ export type CommitStats = { created: number; updated: number; episodes: number; 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function uniqueSlug(tx: Tx, p: TitlePlan): Promise<string> {
-  const base = `${slugify(p.title) || "judul"}-${p.year}`;
+  const base = titleSlug(p.title, p.year);
   const candidates = [base, `${base}-${slugify(p.category)}`];
   for (const c of candidates) {
     const [hit] = await tx.select({ id: titles.id }).from(titles).where(eq(titles.slug, c)).limit(1);
-    if (!hit) return c;
+    // Slug yang sudah dipakai sebagai pengalihan tetap milik judul tujuannya.
+    const [moved] = hit ? [] : await tx.select({ id: schema.titleRedirects.titleId }).from(schema.titleRedirects).where(eq(schema.titleRedirects.slug, c)).limit(1);
+    if (!hit && !moved) return c;
   }
   const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(titles).where(like(titles.slug, `${base}%`));
   return `${base}-${n + 1}`;

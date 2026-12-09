@@ -76,6 +76,14 @@ export const titles = pgTable("titles", {
   index("titles_category_idx").on(t.category),
 ]);
 
+/** Slug lama yang dialihkan permanen (308) ke judul lain, misalnya setelah judul ganda digabung.
+    Halaman /series/{slug} dan /film/{slug} memeriksa tabel ini hanya bila slug tidak ditemukan. */
+export const titleRedirects = pgTable("title_redirects", {
+  slug: text("slug").primaryKey(),
+  titleId: integer("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("title_redirects_title_idx").on(t.titleId)]);
+
 export const episodes = pgTable("episodes", {
   id: serial("id").primaryKey(),
   titleId: integer("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),

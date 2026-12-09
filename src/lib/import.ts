@@ -2,6 +2,7 @@
    Parameter: Judul, Tahun, Kategori, Sutradara, Pemeran, Sinopsis, Episode, URL video 480, URL video 720, URL poster, Tanggal rilis.
    Satu baris = satu film atau satu episode. Episode kosong = film. */
 import { CATEGORIES, type Category } from "@/db/schema";
+import { cleanTitle } from "./title-clean";
 
 export const IMPORT_COLUMNS = [
   { label: "Judul", key: "judul", required: true, rule: "Teks. Judul resmi yang tampil di situs", example: "Cahaya di Ujung Jalan" },
@@ -144,7 +145,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
   const maxYear = now.getFullYear() + 1;
   const cm = categoryMap();
   const rejected: Rejected[] = [];
-  const titles = new Map<string, TitlePlan & { fallback: boolean; multi: string; badPoster: boolean; badDate: string; yearNote: string; filmInSeries: boolean; epIgnored: boolean; oneUrl: number; seen: Set<number> }>();
+  const titles = new Map<string, TitlePlan & { renamedFrom: string; fallback: boolean; multi: string; badPoster: boolean; badDate: string; yearNote: string; filmInSeries: boolean; epIgnored: boolean; oneUrl: number; seen: Set<number> }>();
   const seenRow = new Map<string, number>();
 
   recs.forEach((o, i) => {
@@ -186,7 +187,9 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
       else if (/\s/.test(u) || !MP4.test(u)) errs.push(`URL video ${q} bukan berkas .mp4`);
     }
 
-    const key = `${judul}|${year}|${category}`.toLowerCase();
+    // Judul "Drama Korea Voice (2017)" disimpan sebagai "Voice" agar tidak menjadi halaman ganda (audit SEO).
+    const title = judul ? cleanTitle(judul, year) : judul;
+    const key = `${title}|${year}|${category}`.toLowerCase();
     const type: "film" | "series" = ep === "" ? "film" : "series";
     const existing = titles.get(key);
     if (existing && existing.type !== type && !errs.length) errs.push("Baris film dan baris episode bercampur untuk judul yang sama");
@@ -199,8 +202,8 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     if (errs.length) { rejected.push({ line, title: judul || "(tanpa judul)", message: errs.join("; ") }); return; }
 
     const t = existing ?? {
-      title: judul, year, category, type, director: null, cast: [], overview: null, posterUrl: null, releaseDate: null,
-      tags: [], episodes: [], rows: 0, warnings: [], fallback: false, multi: "", badPoster: false, badDate: "", yearNote: "", filmInSeries: false, epIgnored: false, oneUrl: 0, seen: new Set<number>(),
+      title, year, category, type, director: null, cast: [], overview: null, posterUrl: null, releaseDate: null,
+      tags: [], episodes: [], rows: 0, warnings: [], renamedFrom: title !== judul ? judul : "", fallback: false, multi: "", badPoster: false, badDate: "", yearNote: "", filmInSeries: false, epIgnored: false, oneUrl: 0, seen: new Set<number>(),
     };
     if (!existing) titles.set(key, t);
     if (yearNote && !t.yearNote) t.yearNote = guessed ? `${yearNote}, dipakai ${year} dari tanggal rilis/kategori` : `${yearNote}, sementara diisi ${year}. Perbaiki di Katalog`;
@@ -230,6 +233,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
 
   const list: TitlePlan[] = [...titles.values()].map((t) => {
     const w: string[] = [];
+    if (t.renamedFrom) w.push(`Judul dirapikan: "${t.renamedFrom}" menjadi "${t.title}"`);
     if (!t.overview) w.push("Sinopsis kosong");
     if (!t.posterUrl) w.push(t.badPoster ? "URL poster tidak valid (harus http:// atau https://)" : "Poster kosong");
     if (!t.cast.length) w.push("Pemeran kosong");

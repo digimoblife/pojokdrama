@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "admin:create": "tsx scripts/create-admin.ts",
     "test": "node --test --import tsx tests/*.test.ts",
-    "posters": "tsx --conditions=react-server scripts/posters.ts"
+    "posters": "tsx --conditions=react-server scripts/posters.ts",
+    "titles:merge": "tsx --conditions=react-server scripts/merge-duplicates.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
