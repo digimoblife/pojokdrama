@@ -141,6 +141,8 @@ export async function saveTitle(formData: FormData) {
     director: str(formData, "director") || null,
     cast: splitCast(str(formData, "cast")),
     overview: str(formData, "overview") || null,
+    // Sinopsis diubah admin: tandai supaya impor berikutnya tidak menimpanya.
+    ...((str(formData, "overview") || null) !== t.overview ? { overviewEditedAt: new Date(), ...(t.overviewEditedAt ? {} : { overviewSource: t.overview }) } : {}),
     status: status as "draft" | "published" | "hidden",
     releaseDate,
   };

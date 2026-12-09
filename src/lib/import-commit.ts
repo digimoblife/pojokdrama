@@ -40,7 +40,10 @@ export async function commitImport(plan: TitlePlan[], status: "published" | "dra
         await tx.update(titles).set({
           director: p.director ?? existing.director,
           cast: p.cast.length ? p.cast : existing.cast,
-          overview: p.overview ?? existing.overview,
+          // Sinopsis yang sudah ditulis ulang atau diedit admin tidak ditimpa; versi impor disimpan di overviewSource.
+          ...(existing.overviewEditedAt
+            ? { overviewSource: p.overview ?? existing.overviewSource }
+            : { overview: p.overview ?? existing.overview }),
           posterSourceUrl: p.posterUrl ?? existing.posterSourceUrl,
           releaseDate: p.releaseDate ?? existing.releaseDate,
           // URL poster berganti: antrekan unduh ulang (poster lama tetap tampil sampai yang baru siap).

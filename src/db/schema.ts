@@ -49,6 +49,10 @@ export const titles = pgTable("titles", {
   director: text("director"),
   cast: jsonb("cast").$type<string[]>().notNull().default([]),
   overview: text("overview"),
+  /** Sinopsis asli dari berkas impor, disimpan saat sinopsis ditulis ulang (overview) agar tidak hilang. */
+  overviewSource: text("overview_source"),
+  /** Waktu sinopsis ditulis ulang atau diedit admin. Bila terisi, impor tidak menimpa overview. */
+  overviewEditedAt: timestamp("overview_edited_at", { withTimezone: true }),
   posterPath: text("poster_path"),
   /** URL poster dari berkas impor. Diunduh dan diubah ke WebP oleh lib/posters.ts; posterPath terisi setelahnya. */
   posterSourceUrl: text("poster_source_url"),
