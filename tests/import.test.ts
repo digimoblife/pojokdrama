@@ -247,3 +247,12 @@ test("kategori 18+ dikenali (diawali angka tetapi bukan tahun) dan berupa serial
   assert.equal(r.titles[0].type, "series");
   assert.ok(!r.titles[0].tags.includes("18+"));
 });
+
+test("episode format musim-episode (1-1, 1-2) dibaca sebagai nomor episode", () => {
+  const r = parseImport(`${H}\nBlackpink House,2022,Variety,1-1,${u("p1")},${u("p1b")}\nBlackpink House,2022,Variety,1-12,${u("p2")},${u("p2b")}`, "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.equal(r.rejected.length, 0);
+  assert.deepEqual(r.titles[0].episodes.map((e) => e.number), [1, 12]);
+  assert.ok(r.titles[0].warnings.some((w) => w.includes("musim-episode")));
+});

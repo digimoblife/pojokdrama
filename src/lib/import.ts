@@ -188,7 +188,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
   const maxYear = now.getFullYear() + 1;
   const cm = categoryMap();
   const rejected: Rejected[] = [];
-  const titles = new Map<string, TitlePlan & { renamedFrom: string; fallback: boolean; multi: string; badPoster: boolean; badDate: string; yearNote: string; filmInSeries: boolean; epIgnored: boolean; oneUrl: number; seen: Set<number> }>();
+  const titles = new Map<string, TitlePlan & { renamedFrom: string; fallback: boolean; multi: string; badPoster: boolean; badDate: string; yearNote: string; filmInSeries: boolean; epIgnored: boolean; seasonEp: boolean; oneUrl: number; seen: Set<number> }>();
   const seenRow = new Map<string, number>();
 
   recs.forEach((o, i) => {
@@ -213,7 +213,9 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     // Kategori Film selalu film: nomor episode yang terisi diabaikan (diberi peringatan).
     const rawEp = (o.episode ?? "").trim();
     const isFilmCat = /^Film /.test(category);
-    const ep = isFilmCat ? "" : rawEp;
+    // Format "musim-episode" ("1-1", "1-12", "1x3") dibaca sebagai nomor episode saja (angka terakhir).
+    const sx = /^(\d+)\s*[-–x×:]\s*(\d+)$/i.exec(rawEp);
+    const ep = isFilmCat ? "" : sx ? sx[2] : rawEp;
 
     if (!judul) errs.push("Judul kosong");
     if (ep !== "" && !(/^\d+$/.test(ep) && parseInt(ep, 10) >= 1)) errs.push("Episode harus angka bulat mulai 1");
@@ -247,7 +249,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
 
     const t = existing ?? {
       title, year, category, type, director: null, cast: [], overview: null, posterUrl: null, releaseDate: null,
-      tags: [], episodes: [], rows: 0, warnings: [], renamedFrom: title !== judul ? judul : "", fallback: false, multi: "", badPoster: false, badDate: "", yearNote: "", filmInSeries: false, epIgnored: false, oneUrl: 0, seen: new Set<number>(),
+      tags: [], episodes: [], rows: 0, warnings: [], renamedFrom: title !== judul ? judul : "", fallback: false, multi: "", badPoster: false, badDate: "", yearNote: "", filmInSeries: false, epIgnored: false, seasonEp: false, oneUrl: 0, seen: new Set<number>(),
     };
     if (!existing) titles.set(key, t);
     if (yearNote && !t.yearNote) t.yearNote = guessed ? `${yearNote}, dipakai ${year} dari tanggal rilis/kategori` : `${yearNote}, sementara diisi ${year}. Perbaiki di Katalog`;
@@ -258,6 +260,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     // Baris tanpa episode di kategori serial (Drama/Variety/Running Man/18+) tetap masuk sebagai film.
     if (ep === "" && /^(Drama |Variety|Running Man|18\+)/.test(category)) t.filmInSeries = true;
     if (isFilmCat && rawEp) t.epIgnored = true;
+    if (sx && !isFilmCat) t.seasonEp = true;
     if (oneUrl) t.oneUrl++;
     if (matches.length > 1) t.multi = matches.join(", ");
     t.rows++;
@@ -287,6 +290,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     if (t.multi) w.push(`Beberapa kategori utama (${t.multi}), dipakai yang pertama`);
     if (t.yearNote) w.push(t.yearNote);
     if (t.oneUrl) w.push(t.type === "film" ? "Hanya satu URL video, dipakai untuk 480 dan 720" : `${t.oneUrl} episode hanya punya satu URL video, dipakai untuk 480 dan 720`);
+    if (t.seasonEp) w.push('Episode berformat "musim-episode" (mis. 1-3), dipakai angka terakhir sebagai nomor episode');
     if (t.epIgnored) w.push("Kolom Episode diisi di kategori film, diabaikan (dimasukkan sebagai film)");
     if (t.filmInSeries) w.push(`Tanpa episode, dimasukkan sebagai film di kategori ${t.category}`);
     if (t.badDate) w.push(`Tanggal rilis tidak valid (${t.badDate}), diabaikan. Pakai format YYYY-MM-DD`);
