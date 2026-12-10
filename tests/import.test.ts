@@ -256,3 +256,19 @@ test("episode format musim-episode (1-1, 1-2) dibaca sebagai nomor episode", () 
   assert.deepEqual(r.titles[0].episodes.map((e) => e.number), [1, 12]);
   assert.ok(r.titles[0].warnings.some((w) => w.includes("musim-episode")));
 });
+
+test("episode: penanda end/full dibuang, bagian 1-1 dilewati bila episode utuh ada", () => {
+  const r = parseImport([H,
+    `BP,2022,Variety Show,1-1,${u("a")},${u("a2")}`,
+    `BP,2022,Variety Show,1-2,${u("b")},${u("b2")}`,
+    `BP,2022,Variety Show,1 full,${u("c")},${u("c2")}`,
+    `BP,2022,Variety Show,2-1,${u("d")},${u("d2")}`,
+    `BP,2022,Variety Show,2 full,${u("e")},${u("e2")}`,
+    `BP,2022,Variety Show,3 end,${u("f")},${u("f2")}`,
+  ].join("\n"), "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.equal(r.rejected.length, 0);
+  assert.deepEqual(r.titles[0].episodes.map((e) => e.number), [1, 2, 3]);
+  assert.ok(r.titles[0].warnings.some((w) => w.includes("dilewati")));
+});
