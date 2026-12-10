@@ -23,10 +23,30 @@ export function catalogCopy(cat: Category | undefined): Copy {
     intro: "Kumpulan episode Running Man sub indo. Pilih episode untuk menonton atau membaca ringkasannya.",
   };
   if (cat === "Variety Show") return {
-    title: "Nonton Variety Show Sub Indo",
-    h1: "Nonton Variety Show Sub Indo",
-    description: "Nonton variety show Korea dan Asia sub indo di PojokDrama, lengkap dengan daftar episode.",
-    intro: "Variety show sub indo pilihan. Untuk Running Man, buka kategori Running Man.",
+    title: "Nonton Variety Show Korea Sub Indo",
+    h1: "Nonton Variety Show Korea Sub Indo",
+    description: "Nonton variety show dan reality show Korea sub indo di PojokDrama, lengkap dengan daftar episode.",
+    intro: "Variety show dan reality show Korea sub indo pilihan. Untuk Running Man, buka kategori Running Man.",
+  };
+  // Kata di bawah mengikuti keyword bervolume di docs/keyword-mapping.md bagian 0: "drama korea terbaru" (33,1K),
+  // "streaming drama korea" (9,9K), "... subtitle indonesia", "film korea bahasa indonesia", "drama china bahasa indonesia".
+  if (cat === "Drama Korea") return {
+    title: "Drama Korea Terbaru Sub Indo: Nonton Drakor Online",
+    h1: "Nonton Drama Korea Terbaru Sub Indo",
+    description: "Nonton drama Korea terbaru subtitle Indonesia di PojokDrama. Streaming drakor ongoing dan tamat, lengkap dengan sinopsis, pemeran, dan daftar episode.",
+    intro: "Daftar drama Korea (drakor) terbaru sub indo di PojokDrama, ongoing maupun tamat. Streaming dengan subtitle Indonesia, lalu saring per genre, tahun, atau status tayang.",
+  };
+  if (cat === "Drama China") return {
+    title: "Nonton Drama China Sub Indo (Drachin) Terbaru",
+    h1: "Nonton Drama China Sub Indo",
+    description: "Nonton drama China (drachin) sub indo terbaru di PojokDrama: drama China kolosal, romantis, dan wuxia dengan subtitle bahasa Indonesia, ongoing maupun tamat.",
+    intro: "Daftar drama China (drachin) sub indo di PojokDrama, dari drama China kolosal sampai romantis modern, semuanya dengan subtitle bahasa Indonesia. Saring per genre, tahun, atau status tayang.",
+  };
+  if (cat === "Film Korea") return {
+    title: "Film Korea Sub Indo Terbaru (Bahasa Indonesia)",
+    h1: "Nonton Film Korea Sub Indo",
+    description: "Streaming film Korea sub indo terbaru dan klasik di PojokDrama, dengan subtitle bahasa Indonesia, lengkap dengan sinopsis, pemeran, dan durasi.",
+    intro: "Daftar film Korea sub indo di PojokDrama, dari rilisan terbaru sampai judul lama yang masih dicari. Semua film dengan subtitle bahasa Indonesia.",
   };
   return {
     title: `Nonton ${cat} Sub Indo${alias ? ` (${alias[0].toUpperCase()}${alias.slice(1)})` : ""} Terbaru`,

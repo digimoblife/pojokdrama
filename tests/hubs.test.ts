@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GENRES, breakdownText, genreBySlug, genreCopy, genresOfTags, hubLinks, hubYears, pagedHref, stateCopy, yearCopy } from "../src/lib/hubs";
+import { GENRES, breakdownText, genreBySlug, genreCopy, genresOfTags, hubLinks, hubYears, countryHub, countryHubCopy, countryHubMatches, pagedHref, stateCopy, yearCopy } from "../src/lib/hubs";
 
 test("genresOfTags: tanpa beda huruf, satu tag bisa masuk satu genre", () => {
   assert.deepEqual(genresOfTags(["mystery"]).map((g) => g.slug), ["misteri"]);
@@ -29,7 +29,9 @@ test("breakdownText: kategori kecil digabung", () => {
 
 test("copy hub memuat keyword sasaran", () => {
   const c = genreCopy(genreBySlug("romantis")!, 160, [{ category: "Drama Korea", n: 120 }, { category: "Drama China", n: 40 }]);
-  assert.equal(c.title, "Drama Korea Romantis dan Drama China Romantis Sub Indo");
+  // Romantis punya hub /drama-korea/romantis, jadi hub lintas negara tidak memakai "drama korea romantis" di title.
+  assert.equal(c.title, "Drama Romantis Sub Indo: Korea, China, dan Film");
+  assert.equal(genreCopy(genreBySlug("komedi")!, 10, []).title, "Drama Korea Komedi dan Drama China Komedi Sub Indo");
   assert.ok(c.intro.includes("Ada 160 judul romantis sub indo: 120 drama Korea dan 40 drama China."));
   assert.equal(genreCopy(genreBySlug("wuxia")!, 11, []).title, "Nonton Drama China Wuxia Sub Indo");
   assert.equal(yearCopy(2026, 85, []).title, "Drakor 2026 dan Drama 2026 Sub Indo");
@@ -47,4 +49,46 @@ test("hubYears, pagedHref, hubLinks", () => {
   assert.deepEqual(l[0].links.map((x) => x.href), ["/tamat"]);
   assert.deepEqual(l[1].links, []);
   assert.deepEqual(l[2].links.map((x) => x.href), ["/tahun/2026"]);
+});
+
+test("hub per negara: hanya hub terdaftar, title memuat keyword", () => {
+  assert.equal(countryHub("drama-korea", "romantis")?.name, "Romantis");
+  assert.equal(countryHub("drama-korea", "komedi"), undefined);
+  assert.equal(countryHub("drama-korea", "kolosal"), undefined);
+  const c = countryHubCopy(countryHub("drama-korea", "romantis")!, 120);
+  assert.equal(c.title, "Drama Korea Romantis Terbaru Sub Indo");
+  assert.equal(c.h1, "Drama Korea Romantis Sub Indo");
+  assert.ok(c.description.startsWith("Nonton drama Korea romantis terbaru sub indo di PojokDrama: 120 drakor romantis"));
+  assert.ok(c.intro.includes("Ada 120 drakor romantis sub indo"));
+  assert.ok(c.intro.endsWith("halaman Drama dan Film Romantis."));
+
+  const k = countryHub("drama-china", "kolosal")!;
+  assert.ok(k.tags.includes("Historical") && k.tags.includes("Wuxia"));
+  const d = countryHubCopy(k, 80);
+  assert.equal(d.title, "Drama China Kolosal Terbaru Sub Indo");
+  assert.equal(d.h1, "Drama China Kolosal Sub Indo");
+  assert.ok(d.description.startsWith("Nonton drama China kolosal terbaru sub indo di PojokDrama: 80 drachin kolosal"));
+  assert.ok(d.intro.endsWith("halaman Drama dan Film Sejarah."));
+  for (const x of [c, d]) assert.ok(x.description.length <= 160, x.description);
+
+  const l = hubLinks({ genres: {}, years: {}, ongoing: 0, complete: 0, countryHubs: { "drama-korea/romantis": 50, "drama-china/kolosal": 2 } });
+  assert.deepEqual(l[3].links, [{ href: "/drama-korea/romantis", label: "Drama Korea Romantis" }]);
+  assert.deepEqual(hubLinks({ genres: {}, years: {}, ongoing: 0, complete: 0, countryHubs: { "drama-china/kolosal": 9 } }, "/drama-china/kolosal")[3].links, []);
+});
+
+test("hub komedi romantis: butuh tag romantis dan komedi", () => {
+  const h = countryHub("drama-korea", "komedi-romantis")!;
+  assert.ok(countryHubMatches(h, "Drama Korea", ["Romance", "comedy"]));
+  assert.ok(countryHubMatches(h, "Drama Korea", ["Romantic Comedy"]));
+  assert.ok(!countryHubMatches(h, "Drama Korea", ["Romance", "Melodrama"]));
+  assert.ok(!countryHubMatches(h, "Drama Korea", ["Comedy"]));
+  assert.ok(!countryHubMatches(h, "Drama China", ["Romance", "Comedy"]));
+  // Hub satu syarat tetap cukup dengan satu tag.
+  assert.ok(countryHubMatches(countryHub("drama-korea", "romantis")!, "Drama Korea", ["romance"]));
+  const c = countryHubCopy(h, 140);
+  assert.equal(c.title, "Drama Korea Komedi Romantis Terbaru Sub Indo");
+  assert.equal(c.h1, "Drama Korea Komedi Romantis Sub Indo");
+  assert.ok(c.description.startsWith("Nonton drama Korea komedi romantis terbaru sub indo"));
+  assert.ok(c.description.length <= 160, c.description);
+  assert.ok(c.intro.includes("comedy romance") && c.intro.includes("Ada 140 drakor komedi romantis sub indo"));
 });

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/config";
 import { LEGAL_ORDER } from "@/lib/legal";
 import { allPublishedForSitemap, categoryCounts, hubCounts } from "@/lib/titles";
-import { GENRES, HUB_MIN } from "@/lib/hubs";
+import { COUNTRY_HUBS, GENRES, HUB_MIN, countryHubHref, countryHubKey } from "@/lib/hubs";
 import { CATEGORIES } from "@/db/schema";
 
 export const revalidate = 3600;
@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(hubs.complete ? [{ url: `${SITE_URL}/tamat` }] : []),
     { url: `${SITE_URL}/genre` },
     ...GENRES.filter((g) => (hubs.genres[g.slug] ?? 0) >= HUB_MIN).map((g) => ({ url: `${SITE_URL}/genre/${g.slug}` })),
+    ...COUNTRY_HUBS.filter((h) => (hubs.countryHubs[countryHubKey(h)] ?? 0) >= HUB_MIN).map((h) => ({ url: `${SITE_URL}${countryHubHref(h)}` })),
     ...Object.entries(hubs.years).filter(([, n]) => n >= HUB_MIN).map(([y]) => ({ url: `${SITE_URL}/tahun/${y}` })),
     ...rows.map((r) => ({
       url: `${SITE_URL}/${r.type}/${r.slug}`, lastModified: r.at,

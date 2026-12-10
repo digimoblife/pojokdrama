@@ -2,7 +2,7 @@ import { cache } from "react";
 import { and, asc, count, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { CATEGORIES, type Category } from "@/db/schema";
-import { genresOfTags } from "./hubs";
+import { COUNTRY_HUBS, countryHubKey, countryHubMatches, genresOfTags } from "./hubs";
 
 const { titles, episodes } = schema;
 
@@ -87,6 +87,8 @@ export type CatalogFilters = {
   category?: Category; q?: string; tipe?: "film" | "series"; status?: "ongoing" | "complete"; tahun?: number; genre?: string;
   /** Halaman hub genre: judul yang punya salah satu tag ini (tanpa beda huruf besar/kecil). */
   anyTags?: string[];
+  /** Syarat tambahan untuk hub genre gabungan: juga punya salah satu tag ini. */
+  alsoTags?: string[];
 };
 
 /** Kondisi "punya salah satu tag" tanpa beda huruf besar/kecil ("mystery" dan "Mystery"). */
@@ -107,6 +109,7 @@ export async function listTitles(opts: CatalogFilters & { page?: number }) {
   if (opts.tahun) conds.push(eq(titles.year, opts.tahun));
   if (opts.genre) conds.push(sql`${titles.tags} @> ${JSON.stringify([opts.genre])}::jsonb`);
   if (opts.anyTags?.length) conds.push(hasAnyTag(opts.anyTags));
+  if (opts.alsoTags?.length) conds.push(hasAnyTag(opts.alsoTags));
   const where = and(...conds);
   const page = Math.max(1, opts.page ?? 1);
   const [items, [{ n }]] = await Promise.all([
@@ -128,15 +131,16 @@ export async function hubBreakdown(opts: Pick<CatalogFilters, "anyTags" | "tahun
 
 /** Jumlah judul tiap hub: dipakai footer, halaman /genre, dan sitemap (hub kosong atau tipis tidak ditautkan). */
 export const hubCounts = cache(async () => {
-  const rows = await db.select({ tags: titles.tags, year: titles.year, state: titles.seriesState }).from(titles).where(published);
-  const genres: Record<string, number> = {}, years: Record<number, number> = {};
+  const rows = await db.select({ tags: titles.tags, year: titles.year, state: titles.seriesState, category: titles.category }).from(titles).where(published);
+  const genres: Record<string, number> = {}, years: Record<number, number> = {}, countryHubs: Record<string, number> = {};
   let ongoing = 0, complete = 0;
   for (const r of rows) {
     for (const g of genresOfTags(r.tags)) genres[g.slug] = (genres[g.slug] ?? 0) + 1;
+    for (const h of COUNTRY_HUBS) if (countryHubMatches(h, r.category, r.tags)) countryHubs[countryHubKey(h)] = (countryHubs[countryHubKey(h)] ?? 0) + 1;
     years[r.year] = (years[r.year] ?? 0) + 1;
     if (r.state === "ongoing") ongoing++; else if (r.state === "complete") complete++;
   }
-  return { genres, years, ongoing, complete };
+  return { genres, years, ongoing, complete, countryHubs };
 });
 
 /** Pilihan chip filter katalog: genre terbanyak dan tahun terbaru yang benar-benar ada isinya. */
