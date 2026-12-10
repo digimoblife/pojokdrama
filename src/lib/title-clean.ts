@@ -6,7 +6,7 @@ import { slugify } from "./slug";
 
 // Awalan label kategori yang dibuang ("Drama Korea Voice" → "Voice"), boleh didahului "Nonton".
 // "Running Man" dan "Variety Show" TIDAK termasuk: itu nama acara ("Running Man 345" harus tetap utuh).
-const LABELS = ["Drama Korea", "Drama China", "Drama Jepang", "Drama Thailand", "Film Korea", "Film China", "Film Jepang", "Film Thailand", "Web Drama"];
+const LABELS = ["Drama Korea", "Drama China", "Drama Jepang", "Drama Thailand", "Film Korea", "Film China", "Film Jepang", "Film Thailand"];
 const PREFIX = new RegExp(`^(?:nonton\\s+)?(?:${LABELS.join("|")})\\s*[:\\-–|]?\\s+`, "i");
 // Akhiran yang dibuang: "Sub Indo" / "Subtitle Indonesia".
 const SUFFIX_SUB = /\s*[-–|]?\s*(?:sub(?:title)?\s+indo(?:nesia)?)\s*$/i;

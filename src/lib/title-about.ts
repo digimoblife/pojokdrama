@@ -22,7 +22,8 @@ export type AboutInput = {
 /** "Drama Korea" → "drama Korea", "Variety Show" → "variety show", "Lainnya" → "serial"/"film". */
 export function kindLabel(category: string, type: "film" | "series") {
   if (category === "Lainnya") return type === "film" ? "film" : "serial";
-  if (category === "Variety Show" || category === "Web Drama") return category.toLowerCase();
+  if (category === "Variety Show") return category.toLowerCase();
+  if (category === "18+") return "tontonan 18+";
   if (category === "Running Man") return "variety show Running Man";
   return category.replace(/^\S+/, (w) => w.toLowerCase());
 }

@@ -52,7 +52,7 @@ export type Breakdown = { category: string; n: number }[];
 const LOWER_CAT: Record<string, string> = {
   "Drama Korea": "drama Korea", "Drama China": "drama China", "Drama Jepang": "drama Jepang", "Drama Thailand": "drama Thailand",
   "Film Korea": "film Korea", "Film China": "film China", "Film Jepang": "film Jepang", "Film Thailand": "film Thailand",
-  "Variety Show": "variety show", "Running Man": "episode Running Man", "Web Drama": "web drama", "Lainnya": "judul lain",
+  "Variety Show": "variety show", "Running Man": "episode Running Man", "18+": "konten 18+", "Lainnya": "judul lain",
 };
 
 /** "120 drama Korea, 40 drama China, dan 12 film Thailand". Lebih dari 4 kategori: sisanya "N judul lainnya". */

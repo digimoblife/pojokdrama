@@ -10,7 +10,7 @@ import {
 export const CATEGORIES = [
   "Drama Korea", "Drama China", "Drama Jepang", "Drama Thailand",
   "Film Korea", "Film China", "Film Jepang", "Film Thailand",
-  "Variety Show", "Running Man", "Web Drama", "Lainnya",
+  "Variety Show", "Running Man", "18+", "Lainnya",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 

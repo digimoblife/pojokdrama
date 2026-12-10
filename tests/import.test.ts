@@ -238,3 +238,12 @@ test("sutradara bercampur daftar nama dan tag berkoma dirapikan", () => {
   assert.deepEqual(r.titles[0].tags, ["Romance", "Comedy", "Political"]);
   assert.equal(r.titles[0].director, "E F");
 });
+
+test("kategori 18+ dikenali (diawali angka tetapi bukan tahun) dan berupa serial", () => {
+  const r = parseImport([H, `Contoh 18,2025,2025|18+|Romance,1,${u("a1")},${u("a1b")}`].join("\n"), "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.equal(r.titles[0].category, "18+");
+  assert.equal(r.titles[0].type, "series");
+  assert.ok(!r.titles[0].tags.includes("18+"));
+});

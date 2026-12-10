@@ -120,7 +120,7 @@ export function cleanKategori(raw: string): { tokens: string[]; releaseDate: str
   for (const part of raw.split(/[|;]/)) {
     for (const piece of part.replace(META, "").split(/\s*,\s*|\s+\/\s+/)) {
       const x = piece.trim();
-      if (!x || /^[\d\s\-–.,:]/.test(x) || x.length > 40) continue;
+      if (!x || (x !== "18+" && /^[\d\s\-–.,:]/.test(x)) || x.length > 40) continue;
       const tag = /[a-z]/.test(x) && x === x.toLowerCase() ? x.replace(/\b\w/g, (c) => c.toUpperCase()) : x;
       if (seen.has(tag.toLowerCase())) continue;
       seen.add(tag.toLowerCase());
@@ -255,8 +255,8 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
       if (!cm.has(x.toLowerCase()) && !/^\d{4}$/.test(x) && !t.tags.includes(x)) t.tags.push(x);
     }
     if (!matches.length) t.fallback = true;
-    // Baris tanpa episode di kategori serial (Drama/Variety/Running Man/Web Drama) tetap masuk sebagai film.
-    if (ep === "" && /^(Drama |Variety|Running Man|Web Drama)/.test(category)) t.filmInSeries = true;
+    // Baris tanpa episode di kategori serial (Drama/Variety/Running Man/18+) tetap masuk sebagai film.
+    if (ep === "" && /^(Drama |Variety|Running Man|18\+)/.test(category)) t.filmInSeries = true;
     if (isFilmCat && rawEp) t.epIgnored = true;
     if (oneUrl) t.oneUrl++;
     if (matches.length > 1) t.multi = matches.join(", ");

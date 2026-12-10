@@ -23,7 +23,7 @@ export default function Image() {
           Nonton drama Korea, China, Jepang, Thailand, dan film sub Indo
         </div>
         <div style={{ display: "flex", marginTop: 22, fontSize: 30, color: "#C9B8C2" }}>
-          Variety show · Running Man · Web drama · 480p &amp; 720p
+          Variety show · Running Man · 18+ · 480p &amp; 720p
         </div>
       </div>
     ),
