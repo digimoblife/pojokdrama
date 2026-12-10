@@ -4,7 +4,7 @@ import { botName } from "@/lib/analytics-core";
 import { SITE_URL } from "@/lib/config";
 
 const TITLE_PATH = /^\/(series|film)\/([^/]+)$/;
-const HUB_PATH = /^\/(genre|tahun)\/([^/]+)\/?$/;
+const HUB_PATH = /^\/(genre|tahun|drama-korea|drama-china)\/([^/]+)\/?$/;
 const NOT_FOUND_PATH = "/_judul-tidak-ditemukan";
 
 /** URL rewrite ke server ini sendiri. Di VPS (`next start -H 127.0.0.1` di belakang nginx), Next membangun
@@ -33,11 +33,13 @@ export async function proxy(req: NextRequest, event: NextFetchEvent) {
     // (halaman judul sendiri sudah streaming, jadi notFound() di sana hanya bisa membalas 200 + noindex).
     if (r.kind === "missing") return NextResponse.rewrite(internalUrl(NOT_FOUND_PATH, req));
   }
-  // Hub dengan genre/tahun di luar daftar: 404 asli (alasan sama dengan judul di atas). Tanpa database.
+  // Hub dengan genre/tahun/hub negara di luar daftar: 404 asli (alasan sama dengan judul di atas). Tanpa database.
   const h = HUB_PATH.exec(req.nextUrl.pathname);
   if (h && (req.method === "GET" || req.method === "HEAD")) {
-    const { genreBySlug, hubYears } = await import("@/lib/hubs");
-    const ok = h[1] === "genre" ? !!genreBySlug(h[2]) : /^\d{4}$/.test(h[2]) && hubYears().includes(Number(h[2]));
+    const { countryHub, genreBySlug, hubYears } = await import("@/lib/hubs");
+    const ok = h[1] === "genre" ? !!genreBySlug(h[2])
+      : h[1] === "tahun" ? /^\d{4}$/.test(h[2]) && hubYears().includes(Number(h[2]))
+      : !!countryHub(h[1], h[2]);
     if (!ok) return NextResponse.rewrite(internalUrl(NOT_FOUND_PATH, req));
   }
   if (req.method === "GET") {
