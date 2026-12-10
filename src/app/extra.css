@@ -242,3 +242,30 @@ button:not([disabled]):active,.btn:not([disabled]):active,.ni:active,[role="butt
 
 /* Poster lebih besar: di HP katalog tetap 2 kolom, di layar lebar kolom otomatis */
 @media (max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
+
+/* Halaman 404 dan 500 */
+.nf{text-align:center;padding:44px 0 4px}
+.nf h1{font-size:clamp(22px,4vw,30px);font-weight:800;letter-spacing:-.02em;margin-top:14px}
+.nf>p.mu{max-width:480px;margin:8px auto 0;line-height:1.6}
+.nf404{display:flex;justify-content:center;align-items:center;gap:6px;font-size:clamp(84px,18vw,150px);font-weight:900;letter-spacing:-.06em;line-height:1;color:var(--pr)}
+.nf404 svg{height:.78em;width:.78em;flex:none;filter:drop-shadow(0 8px 14px rgba(214,51,108,.3));animation:nffloat 3.2s ease-in-out infinite}
+@keyframes nffloat{50%{transform:translateY(-8px) rotate(-4deg)}}
+.nfsearch{display:flex;max-width:480px;margin:22px auto 0;border:1px solid var(--bd);background:var(--sf);border-radius:14px;overflow:hidden;box-shadow:var(--sh)}
+.nfsearch input{flex:1;min-width:0;border:0;background:none;font:inherit;color:var(--tx);padding:14px 16px;outline:none}
+.nfsearch button{border:0;background:var(--pr);color:var(--on,#fff);font:inherit;font-weight:700;padding:0 20px;cursor:pointer}
+.nfmean{max-width:480px;margin:14px auto 0;padding:10px 14px;border-radius:12px;background:var(--s2);border:1px dashed var(--pr);font-size:14px;text-align:left;display:flex;align-items:center;gap:10px}
+.nfmean a,.nflink{color:var(--ln);font-weight:700}
+.nfacts{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.nfplayer{max-width:640px;margin:44px auto 0;border-radius:18px;overflow:hidden;box-shadow:var(--sh);border:1px solid var(--bd)}
+.nfscr{aspect-ratio:16/9;background:radial-gradient(circle at 50% 40%,#3a1626,#120a0f);display:grid;place-items:center;color:#fff;text-align:center;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),radial-gradient(circle at 50% 40%,#3a1626,#120a0f)}
+.nfspin{width:68px;height:68px;border-radius:50%;border:5px solid rgba(255,255,255,.18);border-top-color:var(--pr);animation:nfspin 3s linear infinite;margin:0 auto 14px}
+@keyframes nfspin{to{transform:rotate(360deg)}}
+.nfscr small{opacity:.75;font-size:13px}
+.nfbar{height:36px;background:#1a0f15;display:flex;align-items:center;gap:10px;padding:0 14px;color:#fff;font-size:12px}
+.nftr{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.18);position:relative}
+.nftr i{position:absolute;left:0;top:0;bottom:0;width:34%;background:var(--pr);border-radius:4px}
+.nftr b{position:absolute;left:34%;top:50%;width:11px;height:11px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff}
+.nferr{padding-top:26px}
+.nfdigest{margin-top:22px;font-size:12px;color:var(--mu)}
+.nfdigest code{background:var(--s2);padding:3px 8px;border-radius:6px;font-family:ui-monospace,Menlo,monospace}
+@media (prefers-reduced-motion:reduce){.nf404 svg,.nfspin{animation:none}}
