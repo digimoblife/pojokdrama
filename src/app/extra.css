@@ -231,3 +231,11 @@ button:not([disabled]):active,.btn:not([disabled]):active,.ni:active,[role="butt
 .scb{height:3px;border-radius:3px;background:var(--bd);margin:4px 2px 0;position:relative;overflow:hidden}
 .scb i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--pr);transition:left .12s linear}
 @media (prefers-reduced-motion:reduce){.scn,.sc::before,.sc::after,.scb i{transition:none}}
+
+/* Gerbang usia 18+ */
+.agegate{max-width:460px;margin:48px auto;padding:28px 22px;text-align:center;background:var(--sf,#1a1217);border:1px solid var(--ln,#3a2a33);border-radius:16px}
+.agegate h1{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:12px 0 8px}
+.agegate p{line-height:1.65;font-size:14px;margin:0 0 18px}
+.agebadge{width:64px;height:64px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font-weight:800;font-size:22px;color:#fff;background:#D6336C}
+.ageacts{display:grid;gap:10px}
+.ageacts .btn{justify-content:center;width:100%}

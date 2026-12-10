@@ -4,6 +4,8 @@ import { Poster, Row } from "./Poster";
 import { getTitle, posterSrc, relatedTitles, singleQuality, titleHref } from "@/lib/titles";
 import { getSettings } from "@/lib/settings";
 import { Player } from "./Player";
+import { AgeGate } from "./AgeGate";
+import { ADULT_CATEGORY, ageOk } from "@/lib/age";
 import { EpisodeList } from "./EpisodeList";
 import { FavButton } from "./FavButton";
 import { JsonLd } from "./JsonLd";
@@ -17,6 +19,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
   const data = await getTitle(type, slug);
   if (!data) notFound();
   const { title: t, episodes } = data;
+  if (t.category === ADULT_CATEGORY && !(await ageOk())) return <AgeGate next={`/${type}/${slug}${type === "series" && ep ? `?ep=${encodeURIComponent(ep)}` : ""}`} />;
   const released = episodes.length;
   const cur = Math.min(Math.max(1, parseInt(ep ?? "1") || 1), Math.max(1, released));
   const [related, single] = await Promise.all([relatedTitles({ id: t.id, category: t.category }), singleQuality(t.id, type, cur)]);

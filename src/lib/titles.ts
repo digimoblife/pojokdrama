@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { CATEGORIES, type Category } from "@/db/schema";
 import { genresOfTags } from "./hubs";
@@ -59,7 +59,10 @@ function toCard(r: Row): TitleCard {
 
 // Kolom harus dikualifikasi manual: di dalam subquery, ${titles.id} tercetak sebagai "id" dan merujuk ke episodes.id.
 const releasedSql = sql<number>`(select count(*)::int from episodes e where e.title_id = "titles"."id")`.as("released");
-const published = eq(titles.status, "published");
+/** Terbit (semua kategori): dipakai halaman judul, hitungan kategori, dan daftar 18+ yang sengaja dibuka. */
+const publishedAny = eq(titles.status, "published");
+/** Daftar umum (beranda, pencarian, hub, judul terkait) tidak menampilkan kategori 18+. */
+const published = and(publishedAny, ne(titles.category, "18+"));
 
 async function select(where: ReturnType<typeof and> | undefined, order: ReturnType<typeof desc>[], limit?: number, offset = 0) {
   const q = db.select({ t: titles, released: releasedSql }).from(titles).where(where).orderBy(...order);
@@ -95,7 +98,8 @@ export const CATALOG_PAGE_SIZE = 48;
 
 /** Satu halaman katalog (page mulai 1) beserta jumlah total judul yang cocok. */
 export async function listTitles(opts: CatalogFilters & { page?: number }) {
-  const conds = [published];
+  // 18+ hanya tampil bila kategorinya dipilih langsung (halaman itu dijaga gerbang usia).
+  const conds = [opts.category === "18+" ? publishedAny : published];
   if (opts.category) conds.push(eq(titles.category, opts.category));
   if (opts.q) conds.push(ilike(titles.title, `%${opts.q.replace(/[%_\\]/g, "\\$&")}%`));
   if (opts.tipe) conds.push(eq(titles.type, opts.tipe));
@@ -138,7 +142,7 @@ export const hubCounts = cache(async () => {
 /** Pilihan chip filter katalog: genre terbanyak dan tahun terbaru yang benar-benar ada isinya. */
 export async function catalogFacets() {
   const [g, y] = await Promise.all([
-    db.execute(sql`select tag, count(*)::int as n from titles, jsonb_array_elements_text(tags) as tag where status = 'published' group by tag order by n desc, tag limit 14`),
+    db.execute(sql`select tag, count(*)::int as n from titles, jsonb_array_elements_text(tags) as tag where status = 'published' and category <> '18+' group by tag order by n desc, tag limit 14`),
     db.select({ y: titles.year }).from(titles).where(published).groupBy(titles.year).orderBy(desc(titles.year)).limit(8),
   ]);
   return {
@@ -177,7 +181,7 @@ export async function popularThisWeek(n = 14) {
 }
 
 export async function categoryCounts(): Promise<Record<Category, number>> {
-  const rows = await db.select({ c: titles.category, n: count() }).from(titles).where(published).groupBy(titles.category);
+  const rows = await db.select({ c: titles.category, n: count() }).from(titles).where(publishedAny).groupBy(titles.category);
   const out = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
   for (const r of rows) out[r.c] = r.n;
   return out;
@@ -185,7 +189,7 @@ export async function categoryCounts(): Promise<Record<Category, number>> {
 
 /** Di-cache per permintaan: dipakai generateMetadata dan halaman sekaligus. */
 export const getTitle = cache(async (type: "film" | "series", slug: string) => {
-  const [t] = await db.select().from(titles).where(and(published, eq(titles.type, type), eq(titles.slug, slug))).limit(1);
+  const [t] = await db.select().from(titles).where(and(publishedAny, eq(titles.type, type), eq(titles.slug, slug))).limit(1);
   if (!t) return null;
   const eps = t.type === "series"
     ? await db.select({ number: episodes.number }).from(episodes).where(eq(episodes.titleId, t.id)).orderBy(asc(episodes.number))
@@ -215,9 +219,9 @@ export function posterSub(t: TitleCard) {
 }
 
 /** Kartu judul terbit untuk daftar id, urutan mengikuti `ids` (dipakai riwayat dan favorit). */
-export async function cardsByIds(ids: number[]): Promise<TitleCard[]> {
+export async function cardsByIds(ids: number[], adult = false): Promise<TitleCard[]> {
   if (!ids.length) return [];
-  const rows = await select(and(published, inArray(titles.id, ids)), [asc(titles.id)]);
+  const rows = await select(and(adult ? publishedAny : published, inArray(titles.id, ids)), [asc(titles.id)]);
   const map = new Map(rows.map((r) => [r.id, r]));
   return ids.map((id) => map.get(id)).filter((x): x is TitleCard => !!x);
 }

@@ -59,17 +59,18 @@ export function videoBase(): string {
   return (v || "/api/dev-video").replace(/\/$/, "");
 }
 
-export type PlayError = "not_found" | "premium_quality" | "premium_episode" | "quota" | "ip_limit" | "no_guest";
+export type PlayError = "not_found" | "premium_quality" | "premium_episode" | "quota" | "ip_limit" | "no_guest" | "age_required";
 export type PlayOk = {
   sessionId: number; playUrl: string; expiresAt: number; quality: Quality;
   quota: { used: number; limit: number | null }; resumeAt: number; commitSeconds: number;
 };
 
-export async function requestPlay(s: Subject, titleId: number, episode: number, quality: Quality): Promise<{ error: PlayError } | PlayOk> {
+export async function requestPlay(s: Subject, titleId: number, episode: number, quality: Quality, adultOk = false): Promise<{ error: PlayError } | PlayOk> {
   const st = await getSettings();
   const t = schema.titles, e = schema.episodes, m = schema.mediaSources;
-  const [title] = await db.select({ id: t.id, type: t.type }).from(t).where(and(eq(t.id, titleId), eq(t.status, "published"))).limit(1);
+  const [title] = await db.select({ id: t.id, type: t.type, category: t.category }).from(t).where(and(eq(t.id, titleId), eq(t.status, "published"))).limit(1);
   if (!title) return { error: "not_found" };
+  if (title.category === "18+" && !adultOk) return { error: "age_required" };
   const epNo = title.type === "film" ? 0 : episode;
 
   let source: { id: number } | undefined;

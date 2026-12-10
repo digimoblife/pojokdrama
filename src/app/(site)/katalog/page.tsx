@@ -8,6 +8,8 @@ import { Pager } from "@/components/Pager";
 import { catalogFacets, hubCounts, isCategory, listTitles } from "@/lib/titles";
 import { hubLinks } from "@/lib/hubs";
 import { catalogCopy } from "@/lib/catalog-copy";
+import { AgeGate } from "@/components/AgeGate";
+import { ageOk } from "@/lib/age";
 
 type SP = { kategori?: string; q?: string; tipe?: string; status?: string; tahun?: string; genre?: string; page?: string };
 type Props = { searchParams: Promise<SP> };
@@ -36,7 +38,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     // Tiap halaman kanonik ke dirinya sendiri (bukan ke halaman 1), supaya judul di halaman berikutnya tetap ditemukan.
     alternates: { canonical: catalogHref({ kategori: cat }, page) },
     // Hasil pencarian tidak diindeks (halaman tipis dan tak terbatas jumlahnya), tetapi tautannya tetap diikuti.
-    ...(q || tipe || status || tahun || genre ? { robots: { index: false, follow: true } } : {}),
+    ...(cat === "18+" || q || tipe || status || tahun || genre ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -49,6 +51,7 @@ export default async function Katalog({ searchParams }: Props) {
   const tahun = /^\d{4}$/.test(sp.tahun ?? "") ? Number(sp.tahun) : undefined;
   const genre = sp.genre?.trim().slice(0, 40) || undefined;
   const page = pageOf(sp.page);
+  if (category === "18+" && !(await ageOk())) return <AgeGate next={catalogHref({ kategori: category, q, tipe, status, tahun: tahun ? String(tahun) : undefined, genre }, page)} />;
   const [list, facets, hubs] = await Promise.all([listTitles({ category, q, tipe, status, tahun, genre, page }), catalogFacets(), hubCounts()]);
   if (page > list.pages) notFound();
   const copy = catalogCopy(category);

@@ -1,5 +1,6 @@
 import { track } from "@/lib/analytics";
 import { currentSubject, json, sameOrigin } from "@/lib/api";
+import { ageOk } from "@/lib/age";
 import { requestPlay } from "@/lib/play";
 import { hit, limited } from "@/lib/limiter";
 
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   if (limited(key, 60, 600e3)) return json({ error: "rate_limited" }, 429);
   hit(key, 600e3);
 
-  const r = await requestPlay(subject, titleId, episode, quality);
+  const r = await requestPlay(subject, titleId, episode, quality, await ageOk());
   if ("error" in r) {
     if (r.error === "quota" || r.error === "ip_limit") await track({ type: "quota_block", titleId });
     else if (r.error === "premium_episode") await track({ type: "episode_wall", titleId });

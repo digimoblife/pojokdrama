@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { Icon } from "@/components/Icon";
 import { requireUser } from "@/lib/user-auth";
+import { ageOk } from "@/lib/age";
 import { cardsByIds, titleHref } from "@/lib/titles";
 import { removeHistory } from "../actions";
 
@@ -19,7 +20,7 @@ export default async function Riwayat() {
   const u = await requireUser("/akun/riwayat");
   const h = schema.watchHistory;
   const rows = await db.select().from(h).where(eq(h.userId, u.id)).orderBy(desc(h.updatedAt)).limit(100);
-  const cards = new Map((await cardsByIds(rows.map((r) => r.titleId))).map((c) => [c.id, c]));
+  const cards = new Map((await cardsByIds(rows.map((r) => r.titleId), await ageOk())).map((c) => [c.id, c]));
   const items = rows.filter((r) => cards.has(r.titleId));
 
   if (!items.length) return (

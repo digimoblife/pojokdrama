@@ -6,7 +6,10 @@ import { categoryLabel, fillPattern, getSeo, titleDescription, titleTag } from "
 export async function titleMetadata(type: "film" | "series", slug: string): Promise<Metadata> {
   const d = await getTitle(type, slug);
   if (!d) return {};
-  const t = d.title, seo = await getSeo();
+  const t = d.title;
+  // Halaman 18+ tidak diindeks dan tidak membawa sinopsis atau poster ke pratinjau tautan.
+  if (t.category === "18+") return { title: t.title, robots: { index: false, follow: false } };
+  const seo = await getSeo();
   const vars = { title: t.title, year: t.year, category: t.category, type: t.type };
   const title = titleTag(seo["seo.title_pattern"], (p, label) => fillPattern(p, vars, label), categoryLabel(t.category));
   const description = titleDescription({ ...vars, seriesState: t.seriesState, totalEpisodes: t.totalEpisodes, episodeCount: d.episodes.length, runtimeMinutes: t.runtimeMinutes },

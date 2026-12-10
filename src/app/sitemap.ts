@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/katalog` },
     { url: `${SITE_URL}/harga` },
     ...LEGAL_ORDER.map((k) => ({ url: `${SITE_URL}/info/${k}` })),
-    ...CATEGORIES.filter((c) => counts[c]).map((c) => ({ url: `${SITE_URL}/katalog?kategori=${encodeURIComponent(c)}` })),
+    ...CATEGORIES.filter((c) => counts[c] && c !== "18+").map((c) => ({ url: `${SITE_URL}/katalog?kategori=${encodeURIComponent(c)}` })),
     // Hub: hanya yang diindeks (ongoing/tamat berisi, genre dan tahun dengan judul minimal HUB_MIN).
     ...(hubs.ongoing ? [{ url: `${SITE_URL}/ongoing` }] : []),
     ...(hubs.complete ? [{ url: `${SITE_URL}/tamat` }] : []),

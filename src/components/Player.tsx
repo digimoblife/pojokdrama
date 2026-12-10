@@ -8,7 +8,7 @@ import { localPos, markDone, saveProg } from "@/lib/progress";
 
 type Quality = "480" | "720";
 type Me = { role: "guest" | "free" | "premium"; quota: { used: number; limit: number | null }; freeEpisodes: number; freeQuota: number };
-type Block = "quota" | "ip_limit" | "premium_quality" | "premium_episode" | "revoked" | "not_found" | "error" | "rate_limited";
+type Block = "quota" | "ip_limit" | "premium_quality" | "premium_episode" | "revoked" | "not_found" | "error" | "rate_limited" | "age_required";
 type Sess = { id: number; commitSeconds: number };
 
 const fmt = (s: number) => {
@@ -118,7 +118,7 @@ export function Player({ titleId, slug, name, type, episode, hue, label, letter,
     if (!res) { setBlock("error"); return; }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setBlock((["quota", "ip_limit", "premium_quality", "premium_episode", "not_found", "rate_limited"].includes(d.error) ? d.error : "error") as Block);
+      setBlock((["quota", "ip_limit", "premium_quality", "premium_episode", "not_found", "rate_limited", "age_required"].includes(d.error) ? d.error : "error") as Block);
       if (d.error === "premium_quality") setQuality("480");
       return;
     }
@@ -286,6 +286,8 @@ export function Player({ titleId, slug, name, type, episode, hue, label, letter,
     revoked: { badge: "Sesi berakhir", h: "Akun kamu sedang dipakai di perangkat lain", p: "Satu akun hanya dapat memutar satu video sekaligus.",
       acts: <button className="btn pri lg" onClick={() => start(quality, Math.max(0, r.current.pos))}>Putar di sini</button> },
     not_found: { badge: "Tidak tersedia", h: "Video belum tersedia", p: "Video untuk bagian ini belum ada. Coba lagi nanti.", acts: null },
+    age_required: { badge: "18+", h: "Konfirmasi usia diperlukan", p: "Konten ini khusus penonton 18 tahun ke atas. Muat ulang halaman lalu konfirmasi usiamu.",
+      acts: <button className="btn pri lg" onClick={() => location.reload()}>Muat ulang</button> },
     rate_limited: { badge: "Terlalu cepat", h: "Terlalu banyak permintaan", p: "Tunggu beberapa menit lalu coba lagi.", acts: null },
     error: { badge: "Gangguan", h: "Video tidak dapat diputar", p: "Terjadi gangguan saat memuat video. Coba lagi sebentar lagi.",
       acts: <button className="btn pri lg" onClick={() => start(quality, Math.max(0, r.current.pos))}>Coba lagi</button> },
