@@ -218,7 +218,7 @@ export function parseImport(input: string, format: "csv" | "json", now = new Dat
     const ep = isFilmCat ? "" : sx ? sx[2] : rawEp;
 
     if (!judul) errs.push("Judul kosong");
-    if (ep !== "" && !(/^\d+$/.test(ep) && parseInt(ep, 10) >= 1)) errs.push("Episode harus angka bulat mulai 1");
+    if (ep !== "" && !(/^\d+$/.test(ep) && parseInt(ep, 10) >= 1)) errs.push(`Episode harus angka bulat mulai 1 (terbaca: "${ep.slice(0, 20)}")`);
     // Cukup satu URL: kolom yang kosong diisi dari kolom lainnya (480 dan 720 memakai berkas yang sama).
     let u4 = (o.url_video_480 ?? "").trim(), u7 = (o.url_video_720 ?? "").trim();
     const oneUrl = !u4 !== !u7;
