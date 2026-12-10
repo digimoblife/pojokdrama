@@ -196,9 +196,11 @@ export const getTitle = cache(async (type: "film" | "series", slug: string) => {
   const [t] = await db.select().from(titles).where(and(publishedAny, eq(titles.type, type), eq(titles.slug, slug))).limit(1);
   if (!t) return null;
   const eps = t.type === "series"
-    ? await db.select({ number: episodes.number }).from(episodes).where(eq(episodes.titleId, t.id)).orderBy(asc(episodes.number))
+    ? await db.select({ number: episodes.number, label: episodes.label }).from(episodes).where(eq(episodes.titleId, t.id)).orderBy(asc(episodes.number))
     : [];
-  return { title: t, episodes: eps.map((e) => e.number) };
+  const labels: Record<number, string> = {};
+  for (const e of eps) if (e.label) labels[e.number] = e.label;
+  return { title: t, episodes: eps.map((e) => e.number), labels };
 });
 
 export async function relatedTitles(t: { id: number; category: Category }, n = 8) {

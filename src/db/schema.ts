@@ -92,6 +92,8 @@ export const episodes = pgTable("episodes", {
   id: serial("id").primaryKey(),
   titleId: integer("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
   number: integer("number").notNull(),
+  /** Nama tampilan bila bukan angka biasa, mis. "1-1" atau "1 full". Null: tampilkan nomornya. number tetap dipakai untuk urutan dan batas gratis. */
+  label: text("label"),
   runtimeMinutes: integer("runtime_minutes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("episodes_title_number_uq").on(t.titleId, t.number)]);

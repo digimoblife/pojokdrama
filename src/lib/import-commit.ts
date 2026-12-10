@@ -68,8 +68,8 @@ export async function commitImport(plan: TitlePlan[], status: "published" | "dra
       for (const e of p.episodes) {
         let epId: number | null = null;
         if (p.type === "series") {
-          const [er] = await tx.insert(episodes).values({ titleId, number: e.number })
-            .onConflictDoUpdate({ target: [episodes.titleId, episodes.number], set: { number: e.number } })
+          const [er] = await tx.insert(episodes).values({ titleId, number: e.number, label: e.label || null })
+            .onConflictDoUpdate({ target: [episodes.titleId, episodes.number], set: { number: e.number, label: e.label || null } })
             .returning({ id: episodes.id });
           epId = er.id;
           stats.episodes++;

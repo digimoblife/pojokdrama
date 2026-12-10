@@ -10,8 +10,8 @@ export async function sourceRows(titleId: number, type: "film" | "series"): Prom
     const r = await db.select().from(m).where(eq(m.titleId, titleId)).orderBy(m.quality);
     return r.map((x) => ({ sourceId: x.id, number: 0, label: "Film", quality: x.quality, url: x.originUrl, status: x.checkStatus, checkedAt: x.checkedAt }));
   }
-  const r = await db.select({ m, n: e.number }).from(m).innerJoin(e, eq(e.id, m.episodeId)).where(eq(e.titleId, titleId)).orderBy(e.number, m.quality);
-  return r.map((x) => ({ sourceId: x.m.id, number: x.n, label: `Episode ${x.n}`, quality: x.m.quality, url: x.m.originUrl, status: x.m.checkStatus, checkedAt: x.m.checkedAt }));
+  const r = await db.select({ m, n: e.number, l: e.label }).from(m).innerJoin(e, eq(e.id, m.episodeId)).where(eq(e.titleId, titleId)).orderBy(e.number, m.quality);
+  return r.map((x) => ({ sourceId: x.m.id, number: x.n, label: `Episode ${x.l ?? x.n}`, quality: x.m.quality, url: x.m.originUrl, status: x.m.checkStatus, checkedAt: x.m.checkedAt }));
 }
 
 export async function countProblemSources() {

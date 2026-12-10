@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { parseAll, useProgRaw } from "@/lib/progress";
 
-export type Ep = { n: number; href: string; state: "unreleased" | "free" | "prem" };
+export type Ep = { n: number; label?: string; href: string; state: "unreleased" | "free" | "prem" };
 
 /* Daftar episode. Halaman serialnya di-cache untuk semua pengunjung, jadi status premium diambil di klien:
    pengguna premium tidak melihat gembok dan label "khusus premium". */
@@ -25,13 +25,13 @@ export function EpisodeList({ items, cur, titleId }: { items: Ep[]; cur: number;
 
   return (
     <div className="eps">
-      {items.map(({ n, href, state }) => {
-        if (state === "unreleased") return <button key={n} className="ep lock" disabled title="Belum tayang">{n}</button>;
+      {items.map(({ n, label, href, state }) => {
+        if (state === "unreleased") return <button key={n} className={`ep lock ${label && label.length > 3 ? "wd" : ""}`} disabled title="Belum tayang">{label ?? n}</button>;
         const locked = state === "prem" && !premium;
         return (
-          <Link key={n} href={href} className={`ep ${locked ? "prem" : ""} ${n === cur ? "on" : ""} ${done.includes(n) ? "seen" : ""}`} aria-current={n === cur ? "true" : undefined}
-            title={locked ? "Khusus premium" : undefined} aria-label={locked ? `Episode ${n}, khusus premium` : done.includes(n) ? `Episode ${n}, sudah ditonton` : undefined}>
-            {n}{locked && <Icon name="lock" />}
+          <Link key={n} href={href} className={`ep ${label && label.length > 3 ? "wd" : ""} ${locked ? "prem" : ""} ${n === cur ? "on" : ""} ${done.includes(n) ? "seen" : ""}`} aria-current={n === cur ? "true" : undefined}
+            title={locked ? "Khusus premium" : undefined} aria-label={locked ? `Episode ${label ?? n}, khusus premium` : done.includes(n) ? `Episode ${label ?? n}, sudah ditonton` : undefined}>
+            {label ?? n}{locked && <Icon name="lock" />}
           </Link>
         );
       })}

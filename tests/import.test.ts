@@ -248,27 +248,24 @@ test("kategori 18+ dikenali (diawali angka tetapi bukan tahun) dan berupa serial
   assert.ok(!r.titles[0].tags.includes("18+"));
 });
 
-test("episode format musim-episode (1-1, 1-2) dibaca sebagai nomor episode", () => {
-  const r = parseImport(`${H}\nBlackpink House,2022,Variety,1-1,${u("p1")},${u("p1b")}\nBlackpink House,2022,Variety,1-12,${u("p2")},${u("p2b")}`, "csv");
-  assert.ok(!("error" in r));
-  if ("error" in r) return;
-  assert.equal(r.rejected.length, 0);
-  assert.deepEqual(r.titles[0].episodes.map((e) => e.number), [1, 12]);
-  assert.ok(r.titles[0].warnings.some((w) => w.includes("musim-episode")));
-});
-
-test("episode: penanda end/full dibuang, bagian 1-1 dilewati bila episode utuh ada", () => {
+test("episode format musim-episode: semua tampil, nomor urut baris, nama asli jadi label", () => {
   const r = parseImport([H,
     `BP,2022,Variety Show,1-1,${u("a")},${u("a2")}`,
     `BP,2022,Variety Show,1-2,${u("b")},${u("b2")}`,
     `BP,2022,Variety Show,1 full,${u("c")},${u("c2")}`,
     `BP,2022,Variety Show,2-1,${u("d")},${u("d2")}`,
-    `BP,2022,Variety Show,2 full,${u("e")},${u("e2")}`,
     `BP,2022,Variety Show,3 end,${u("f")},${u("f2")}`,
   ].join("\n"), "csv");
   assert.ok(!("error" in r));
   if ("error" in r) return;
   assert.equal(r.rejected.length, 0);
-  assert.deepEqual(r.titles[0].episodes.map((e) => e.number), [1, 2, 3]);
-  assert.ok(r.titles[0].warnings.some((w) => w.includes("dilewati")));
+  assert.deepEqual(r.titles[0].episodes.map((e) => e.number), [1, 2, 3, 4, 5]);
+  assert.deepEqual(r.titles[0].episodes.map((e) => e.label), ["1-1", "1-2", "1 full", "2-1", "3 end"]);
+});
+
+test("penanda end/full tanpa musim-episode: nomor saja, tanpa label", () => {
+  const r = parseImport([H, `Z,2022,Variety Show,1,${u("a")},${u("a2")}`, `Z,2022,Variety Show,2 End,${u("b")},${u("b2")}`].join("\n"), "csv");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.deepEqual(r.titles[0].episodes.map((e) => [e.number, e.label]), [[1, null], [2, null]]);
 });

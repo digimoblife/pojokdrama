@@ -18,13 +18,13 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
   const FREE_EPISODES = (await getSettings())["quota.free_episodes_per_series"];
   const data = await getTitle(type, slug);
   if (!data) notFound();
-  const { title: t, episodes } = data;
+  const { title: t, episodes, labels } = data;
   if (t.category === ADULT_CATEGORY && !(await ageOk())) return <AgeGate next={`/${type}/${slug}${type === "series" && ep ? `?ep=${encodeURIComponent(ep)}` : ""}`} />;
   const released = episodes.length;
   const cur = Math.min(Math.max(1, parseInt(ep ?? "1") || 1), Math.max(1, released));
   const [related, single] = await Promise.all([relatedTitles({ id: t.id, category: t.category }), singleQuality(t.id, type, cur)]);
   const hue = t.posterHue ?? (t.id * 47) % 360;
-  const label = type === "film" ? t.title : `${t.title} · Eps ${cur}`;
+  const label = type === "film" ? t.title : `${t.title} · Eps ${labels[cur] ?? cur}`;
   const url = `${SITE_URL}/${type}/${t.slug}`;
   const poster = posterSrc(t.posterPath);
   const people = (names: string[]) => names.map(personName).filter(Boolean).map((name) => ({ "@type": "Person", name }));
@@ -101,7 +101,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
               {t.seriesState === "ongoing" ? `${released} dari ${t.totalEpisodes} episode sudah tayang` : `${t.totalEpisodes ?? released} episode`}. Tamu dan akun gratis: episode 1 sampai {FREE_EPISODES}, selanjutnya khusus premium.
             </p>
             <EpisodeList titleId={t.id} cur={cur} items={Array.from({ length: t.totalEpisodes ?? released }, (_, i) => i + 1).map((n) => ({
-              n, href: titleHref(t, n), state: n > released ? "unreleased" as const : n > FREE_EPISODES ? "prem" as const : "free" as const,
+              n, label: labels[n], href: titleHref(t, n), state: n > released ? "unreleased" as const : n > FREE_EPISODES ? "prem" as const : "free" as const,
             }))} />
           </aside>
         ) : (
