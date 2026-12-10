@@ -239,3 +239,6 @@ button:not([disabled]):active,.btn:not([disabled]):active,.ni:active,[role="butt
 .agebadge{width:64px;height:64px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font-weight:800;font-size:22px;color:#fff;background:#D6336C}
 .ageacts{display:grid;gap:10px}
 .ageacts .btn{justify-content:center;width:100%}
+
+/* Poster lebih besar: di HP katalog tetap 2 kolom, di layar lebar kolom otomatis */
+@media (max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
