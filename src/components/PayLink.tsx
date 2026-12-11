@@ -8,6 +8,7 @@ export function PayLink({ url }: { url: string }) {
   const refresh = () => { window.dispatchEvent(new Event("pd:me")); router.refresh(); };
   return (
     <a className="btn pri" href={url} onClick={(e) => {
+      if (url.startsWith("/")) return; // halaman bayar di situs ini (QRIS Saweria): tautan biasa
       e.preventDefault();
       void openCheckout(url, { onPaid: () => { refresh(); router.push("/akun/transaksi"); }, onEnded: refresh, onClose: refresh });
     }}>Lanjut bayar</a>

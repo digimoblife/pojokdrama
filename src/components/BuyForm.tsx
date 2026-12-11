@@ -20,6 +20,7 @@ export function BuyForm({ plan, className, label, disabled, title }: { plan: str
       if (res.status === 401) { router.push("/masuk?next=/harga"); return; }
       const d = await res.json().catch(() => null) as { paymentUrl?: string; error?: string } | null;
       if (!res.ok || !d?.paymentUrl) { back(d?.error ?? "Gagal membuat tagihan. Coba lagi sebentar lagi."); return; }
+      if (d.paymentUrl.startsWith("/")) { router.push(d.paymentUrl); return; } // QRIS Saweria: halaman bayar di situs ini
       await openCheckout(d.paymentUrl, {
         onPaid: () => { window.dispatchEvent(new Event("pd:me")); router.push("/akun/transaksi"); },
         onEnded: (st) => back(st === "expired" ? "Tagihan kedaluwarsa. Pilih paket lagi untuk membuat tagihan baru." : "Tagihan dibatalkan. Pilih paket lagi bila ingin melanjutkan."),

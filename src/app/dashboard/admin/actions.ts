@@ -19,6 +19,8 @@ import { checkVideoUrl } from "@/lib/url-check";
 import { sourceRows } from "@/lib/admin-data";
 import { apiKeyPrefix, credOf, getPaymentMode, loadCreds, problemOf, saveCred, setPaymentMode, WEBHOOK_PREFIX, type Mode } from "@/lib/payment-config";
 import { pingKey } from "@/lib/poketo";
+import { resolveUserId, SaweriaError, validUsername } from "@/lib/saweria";
+import { getProvider, loadSaweria, saveSaweriaStreamKey, saveSaweriaUsername, setProvider, type Provider } from "@/lib/saweria-config";
 import { grantMembership, revokeMembership } from "@/lib/membership";
 import { sendResetLink } from "@/lib/reset";
 import { isNull } from "drizzle-orm";
@@ -536,4 +538,43 @@ export async function testPaymentKey(formData: FormData) {
     go(payBack, { err: `Kunci ${mode} ditolak Poketo: ${(e instanceof Error ? e.message : "gagal terhubung").replace(/\.+$/, "")}.` });
   }
   go(payBack, { ok: `Kunci ${mode} valid dan terhubung ke Poketo.` });
+}
+
+/* Saweria (QRIS). Username publik; stream key terenkripsi dan hanya dipakai memverifikasi webhook. */
+export async function saveSaweria(formData: FormData) {
+  const admin = await requireAdmin();
+  const username = str(formData, "username"), key = str(formData, "streamKey");
+  if (username && !validUsername(username)) go(payBack, { err: "Username Saweria tidak valid (huruf, angka, titik, garis bawah, strip)." });
+  if (key.length > 300 || /\s/.test(key)) go(payBack, { err: "Stream key tidak valid (tanpa spasi, maksimal 300 karakter)." });
+  const done: string[] = [];
+  if (username) { await saveSaweriaUsername(username); done.push("username"); }
+  if (key) { await saveSaweriaStreamKey(key); done.push("stream key"); }
+  if (formData.get("clearStreamKey") === "1") { await saveSaweriaStreamKey(null); done.push("stream key dihapus"); }
+  if (!done.length) go(payBack, { ok: "Tidak ada perubahan." });
+  await audit(admin.id, `Pengaturan Saweria: ${done.join(", ")}`, "settings");
+  go(payBack, { ok: `Tersimpan: ${done.join(", ")}.` });
+}
+
+export async function testSaweria() {
+  await requireAdmin();
+  const { username } = await loadSaweria();
+  if (!username) go(payBack, { err: "Username Saweria belum diisi." });
+  try { await resolveUserId(username); } catch (e) {
+    go(payBack, { err: e instanceof SaweriaError ? e.message : "Gagal menguji Saweria." });
+  }
+  go(payBack, { ok: `Akun Saweria ${username} ditemukan. QRIS siap dibuat.` });
+}
+
+export async function saveProvider(formData: FormData) {
+  const admin = await requireAdmin();
+  const p = str(formData, "provider");
+  if (p !== "poketo" && p !== "saweria") go(payBack, { err: "Gateway tidak dikenal." });
+  const provider: Provider = p;
+  if (provider === (await getProvider())) go(payBack, { ok: "Tidak ada perubahan." });
+  if (provider === "saweria" && !(await loadSaweria()).username) go(payBack, { err: "Isi username Saweria dulu." });
+  if (provider === "poketo") { const pr = problemOf(await getPaymentMode(), await loadCreds()); if (pr) go(payBack, { err: `Belum bisa beralih ke Poketo: ${pr}` }); }
+  await setProvider(provider);
+  await audit(admin.id, `Gateway pembayaran aktif: ${provider}`, "settings");
+  refresh();
+  go(payBack, { ok: `Gateway aktif sekarang ${provider === "saweria" ? "Saweria (QRIS)" : "Poketo"}.` });
 }
