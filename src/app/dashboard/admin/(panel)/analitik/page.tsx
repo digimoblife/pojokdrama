@@ -36,8 +36,10 @@ function range(sp: Awaited<SP>, today: string): { p: Period; from: string; to: s
   return { p, from: addDays(today, -(Number(p) - 1)), to: today };
 }
 
-function Kpi({ label, now, prev, fmt = fmtN }: { label: string; now: number; prev: number; fmt?: (v: number) => string }) {
-  const d = prev > 0 ? ((now - prev) / prev) * 100 : null;
+/* min: batas data pembanding. Di bawahnya persentase disembunyikan, karena lonjakan dari angka kecil menyesatkan. */
+function Kpi({ label, now, prev, min, fmt = fmtN }: { label: string; now: number; prev: number; min: number; fmt?: (v: number) => string }) {
+  const few = prev > 0 && prev < min;
+  const d = prev >= min && prev > 0 ? ((now - prev) / prev) * 100 : null;
   return (
     <div className="card">
       <div className="l">{label}</div>
@@ -102,10 +104,10 @@ export default async function Analytics({ searchParams }: { searchParams: SP }) 
       {!firstDay && <div className="note" style={{ marginBottom: 18 }}><b>Belum ada data.</b> Analitik mulai mencatat sejak fitur ini aktif. Angka akan muncul setelah ada kunjungan.</div>}
 
       <div className="kp">
-        <Kpi label="Pengunjung" now={g(cur, "visitors")} prev={g(prev, "visitors")} />
-        <Kpi label="Tayangan halaman" now={g(cur, "pageviews")} prev={g(prev, "pageviews")} />
-        <Kpi label="Pemutaran" now={g(cur, "plays")} prev={g(prev, "plays")} />
-        <Kpi label="Jam tonton" now={hours(g(cur, "watch_seconds"))} prev={hours(g(prev, "watch_seconds"))} fmt={fmtH} />
+        <Kpi label="Pengunjung" now={g(cur, "visitors")} prev={g(prev, "visitors")} min={10} />
+        <Kpi label="Tayangan halaman" now={g(cur, "pageviews")} prev={g(prev, "pageviews")} min={20} />
+        <Kpi label="Pemutaran" now={g(cur, "plays")} prev={g(prev, "plays")} min={10} />
+        <Kpi label="Jam tonton" now={hours(g(cur, "watch_seconds"))} prev={hours(g(prev, "watch_seconds"))} min={0.5} fmt={fmtH} />
       </div>
 
       <div className="card" style={{ marginBottom: 18 }}>
