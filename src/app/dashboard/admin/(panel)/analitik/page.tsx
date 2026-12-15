@@ -45,7 +45,7 @@ function Kpi({ label, now, prev, min, fmt = fmtN }: { label: string; now: number
       <div className="l">{label}</div>
       <div className="v">{fmt(now)}</div>
       <div className={`d ${d !== null && d < 0 ? "dn" : "up"}`}>
-        {d === null ? (now ? "Belum ada data pembanding" : " ") : `${d >= 0 ? "+" : ""}${d.toFixed(0)}% dari periode sebelumnya`}
+        {d === null ? (few ? "Data pembanding masih sedikit" : now ? "Belum ada data pembanding" : " ") : `${d >= 0 ? "+" : ""}${d.toFixed(0)}% dari periode sebelumnya`}
       </div>
     </div>
   );
