@@ -40,7 +40,7 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email), uniqueIndex("users_google_uq").on(t.googleId)]);
 
-export type TitleSchedule = { timezone: string; days: string[]; time: string | null; next_episode_at: string | null };
+export type TitleSchedule = { timezone: string; days: string[]; time: string | null; next_episode_at: string | null; /** Jam berbeda per hari, mis. Sabtu 23.00 dan Minggu 22.00. Bila ada, dipakai menggantikan days+time. */ entries?: { day: string; time: string | null }[] };
 
 export const titles = pgTable("titles", {
   id: serial("id").primaryKey(),

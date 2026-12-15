@@ -17,3 +17,10 @@ test("jadwal kosong, tidak lengkap, atau serial tamat tidak ditampilkan", () => 
   assert.equal(scheduleText(s({ timezone: "Asia/Seoul" }), true), "Tayang Senin dan Selasa");
   assert.equal(scheduleText(s({ time: null }), true), "Tayang Senin dan Selasa");
 });
+
+test("jam berbeda per hari ditampilkan per hari", () => {
+  const e = { timezone: "Asia/Jakarta", days: ["saturday", "sunday"], time: "23:00", next_episode_at: null, entries: [{ day: "sunday", time: "22:00" }, { day: "saturday", time: "23:00" }] };
+  assert.equal(scheduleText(e, true), "Tayang Sabtu 23.00 dan Minggu 22.00 WIB");
+  const same = { ...e, entries: [{ day: "saturday", time: "23:00" }, { day: "sunday", time: "23:00" }] };
+  assert.equal(scheduleText(same, true), "Tayang Sabtu dan Minggu 23.00 WIB");
+});

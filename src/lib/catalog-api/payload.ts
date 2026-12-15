@@ -72,7 +72,18 @@ export function validateSync(body: unknown, now = new Date()): { ok: true; value
       const s = raw.schedule;
       if (!obj(s)) bad(`${p}.schedule`, "harus berupa objek");
       else {
-        const days = Array.isArray(s.days) ? s.days.map((x) => str(x).toLowerCase()) : [];
+        let days = Array.isArray(s.days) ? s.days.map((x) => str(x).toLowerCase()) : [];
+        const entries: { day: string; time: string | null }[] = [];
+        if (s.entries !== undefined) {
+          if (!Array.isArray(s.entries)) bad(`${p}.schedule.entries`, "harus berupa daftar {day, time}");
+          else s.entries.forEach((en, k) => {
+            const day = obj(en) ? str(en.day).toLowerCase() : "", tm = obj(en) ? optStr(en.time) : null;
+            if (!(DAYS as readonly string[]).includes(day)) return bad(`${p}.schedule.entries[${k}].day`, `hari: ${DAYS.join(", ")}`);
+            if (tm && !/^([01]\d|2[0-3]):[0-5]\d$/.test(tm)) return bad(`${p}.schedule.entries[${k}].time`, "format HH:MM");
+            if (!entries.some((x) => x.day === day)) entries.push({ day, time: tm });
+          });
+        }
+        if (!days.length && entries.length) days = entries.map((x) => x.day);
         if (days.some((x) => !(DAYS as readonly string[]).includes(x))) bad(`${p}.schedule.days`, `hari: ${DAYS.join(", ")}`);
         const time = optStr(s.time);
         if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) bad(`${p}.schedule.time`, "format HH:MM");
@@ -81,7 +92,7 @@ export function validateSync(body: unknown, now = new Date()): { ok: true; value
         const next = optStr(s.next_episode_at);
         if (next && Number.isNaN(Date.parse(next))) bad(`${p}.schedule.next_episode_at`, "harus waktu ISO 8601");
         // Jadwal tanpa hari dan jam sama dengan tidak ada jadwal: jangan simpan tebakan kosong.
-        if (tz && (days.length || time || next)) schedule = { timezone: tz, days, time, next_episode_at: next };
+        if (tz && (days.length || time || next)) schedule = { timezone: tz, days, time, next_episode_at: next, ...(entries.length ? { entries } : {}) };
       }
     }
     const clearFields: Clearable[] = [];
