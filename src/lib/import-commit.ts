@@ -9,9 +9,9 @@ const { titles, episodes, mediaSources } = schema;
 
 export type CommitStats = { created: number; updated: number; episodes: number; sources: number };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function uniqueSlug(tx: Tx, p: TitlePlan): Promise<string> {
+export async function uniqueSlug(tx: Tx, p: Pick<TitlePlan, "title" | "year" | "category">): Promise<string> {
   const base = titleSlug(p.title, p.year);
   const candidates = [base, `${base}-${slugify(p.category)}`];
   for (const c of candidates) {

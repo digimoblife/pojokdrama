@@ -2,6 +2,7 @@ import {
   pgTable, pgEnum, serial, integer, text, boolean, timestamp, date, jsonb,
   uniqueIndex, index, bigint,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /* Skema M0. Situs tunggal: tidak ada site_id (lihat PRD bagian 8).
    Tabel analitik dan keamanan (analytics_*, security_*, rate_limit_rules, blocklist)
@@ -39,6 +40,8 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email), uniqueIndex("users_google_uq").on(t.googleId)]);
 
+export type TitleSchedule = { timezone: string; days: string[]; time: string | null; next_episode_at: string | null };
+
 export const titles = pgTable("titles", {
   id: serial("id").primaryKey(),
   type: titleTypeEnum("type").notNull(),
@@ -69,6 +72,13 @@ export const titles = pgTable("titles", {
   country: text("country"),
   seriesState: seriesStateEnum("series_state"),
   totalEpisodes: integer("total_episodes"),
+  /** Jadwal tayang dari sumber: {timezone, days[], time, next_episode_at}. Null bila tidak diketahui (tidak pernah ditebak). */
+  schedule: jsonb("schedule").$type<TitleSchedule>(),
+  /** Alasan judul dari API sinkronisasi ditahan sebagai draft. Null = tidak sedang dikarantina. */
+  quarantineReason: text("quarantine_reason"),
+  /** Naik 1 setiap judul diubah lewat API sinkronisasi (untuk deteksi perubahan oleh klien). */
+  version: integer("version").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   status: titleStatusEnum("status").notNull().default("draft"),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -94,9 +104,20 @@ export const episodes = pgTable("episodes", {
   number: integer("number").notNull(),
   /** Nama tampilan bila bukan angka biasa, mis. "1-1" atau "1 full". Null: tampilkan nomornya. number tetap dipakai untuk urutan dan batas gratis. */
   label: text("label"),
+  /** ok = video tersedia dan dihitung tayang. Lainnya baris internal tanpa video (tidak tampil, tidak dihitung tayang). */
+  status: text("status").$type<EpisodeStatus>().notNull().default("ok"),
+  freeAt: timestamp("free_at", { withTimezone: true }),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
   runtimeMinutes: integer("runtime_minutes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("episodes_title_number_uq").on(t.titleId, t.number)]);
+}, (t) => [
+  uniqueIndex("episodes_title_number_uq").on(t.titleId, t.number),
+  // Identitas episode untuk API: label (atau nomor bila label kosong) unik per judul.
+  uniqueIndex("episodes_title_label_uq").on(t.titleId, sql`coalesce(${t.label}, ${t.number}::text)`),
+]);
+
+export const EPISODE_STATUSES = ["ok", "premium", "guest_limited", "waiting_release", "missing"] as const;
+export type EpisodeStatus = (typeof EPISODE_STATUSES)[number];
 
 /** URL origin tidak pernah dikembalikan oleh API publik (PRD 5.3). Film: titleId terisi. Episode: episodeId terisi. */
 export const mediaSources = pgTable("media_sources", {
@@ -330,3 +351,55 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   auth: text("auth").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("push_endpoint_uq").on(t.endpoint), index("push_user_idx").on(t.userId)]);
+
+/** Pemetaan judul katalog ke identitas di sumber (mis. drakorid + slug). Satu pasangan sumber+slug hanya milik satu judul. */
+export const titleExternalIds = pgTable("title_external_ids", {
+  id: serial("id").primaryKey(),
+  titleId: integer("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  source: text("source").notNull(),
+  sourceSlug: text("source_slug").notNull(),
+  sourceUrl: text("source_url"),
+  /** manual = ditautkan admin, auto_exact = cocok persis judul+tahun+kategori, created = dibuat oleh sinkronisasi. */
+  linkedBy: text("linked_by").notNull().default("manual"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("title_external_source_uq").on(t.source, t.sourceSlug), index("title_external_title_idx").on(t.titleId)]);
+
+/** Token integrasi (Muse). Hanya hash SHA-256 yang disimpan; token asli tampil sekali saat dibuat. */
+export const apiTokens = pgTable("api_tokens", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  /** 8 karakter pertama, hanya untuk mengenali token di daftar admin. */
+  prefix: text("prefix").notNull(),
+  scopes: jsonb("scopes").$type<string[]>().notNull().default([]),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdBy: integer("created_by").references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("api_tokens_hash_uq").on(t.tokenHash)]);
+
+/** Satu baris per preview atau commit sinkronisasi: audit, idempotensi, dan bahan rollback (undo). */
+export const syncRuns = pgTable("sync_runs", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(), // preview | commit
+  /** running | ok | failed | shadow (keputusan dicatat tanpa menulis katalog) | rolled_back */
+  status: text("status").notNull().default("running"),
+  tokenId: integer("token_id").references(() => apiTokens.id),
+  ip: text("ip"),
+  source: text("source"),
+  idempotencyKey: text("idempotency_key"),
+  requestHash: text("request_hash"),
+  /** Payload preview, dipakai commit lewat preview_id. Null untuk commit. */
+  payload: jsonb("payload"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  mode: text("mode"),
+  summary: jsonb("summary"),
+  changes: jsonb("changes"),
+  conflicts: jsonb("conflicts"),
+  warnings: jsonb("warnings"),
+  titleIds: jsonb("title_ids").$type<number[]>(),
+  /** Langkah balik untuk rollback per sync run. */
+  undo: jsonb("undo"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("sync_runs_idem_uq").on(t.idempotencyKey), index("sync_runs_created_idx").on(t.createdAt)]);

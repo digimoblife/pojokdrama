@@ -79,7 +79,7 @@ export async function requestPlay(s: Subject, titleId: number, episode: number, 
   } else {
     if (!(epNo >= 1)) return { error: "not_found" };
     [source] = await db.select({ id: m.id }).from(m).innerJoin(e, eq(e.id, m.episodeId))
-      .where(and(eq(e.titleId, titleId), eq(e.number, epNo), eq(m.quality, quality))).limit(1);
+      .where(and(eq(e.titleId, titleId), eq(e.number, epNo), eq(e.status, "ok"), eq(m.quality, quality))).limit(1);
   }
   if (!source) return { error: "not_found" };
 

@@ -158,6 +158,8 @@ export async function saveTitle(formData: FormData) {
     set.runtimeMinutes = rt >= 1 ? rt : null;
   }
   if (status === "published" && !t.publishedAt) set.publishedAt = new Date();
+  // Judul yang diterbitkan admin keluar dari karantina API sinkronisasi.
+  if (status === "published") set.quarantineReason = null;
 
   try {
     await db.update(schema.titles).set(set).where(eq(schema.titles.id, id));

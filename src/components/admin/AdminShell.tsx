@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/pengguna", label: "Pengguna", icon: "users" },
   { href: "/katalog", label: "Katalog", icon: "film" },
   { href: "/katalog/impor", label: "Impor katalog", icon: "upload" },
+  { href: "/integrasi", label: "Integrasi API", icon: "gear" },
   { href: "/tiket", label: "Tiket", icon: "receipt", badge: "tickets" },
   { href: "/video", label: "Video bermasalah", icon: "alert", badge: "problems" },
   { href: "/paket", label: "Paket & harga", icon: "gear" },

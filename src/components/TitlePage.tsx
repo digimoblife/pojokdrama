@@ -12,6 +12,7 @@ import { JsonLd } from "./JsonLd";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
 import { tidyOverview } from "@/lib/seo";
 import { genresOfTags } from "@/lib/hubs";
+import { scheduleText } from "@/lib/schedule";
 import { aboutParagraphs, genreList, infoRows, personName, type AboutInput } from "@/lib/title-about";
 
 export async function TitlePage({ type, slug, ep, play = false }: { type: "film" | "series"; slug: string; ep?: string; play?: boolean }) {
@@ -21,7 +22,12 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
   const { title: t, episodes, labels } = data;
   if (t.category === ADULT_CATEGORY && !(await ageOk())) return <AgeGate next={`/${type}/${slug}${type === "series" && ep ? `?ep=${encodeURIComponent(ep)}` : ""}`} />;
   const released = episodes.length;
-  const cur = Math.min(Math.max(1, parseInt(ep ?? "1") || 1), Math.max(1, released));
+  const schedule = type === "series" ? scheduleText(t.schedule, t.seriesState === "ongoing") : null;
+  // Nomor yang diminta dipakai bila tayang; bila tidak, episode tayang terdekat di bawahnya (atau yang pertama).
+  const want = Math.max(1, parseInt(ep ?? "1") || 1);
+  const cur = episodes.includes(want) ? want : [...episodes].reverse().find((n) => n < want) ?? episodes[0] ?? 1;
+  const nextEp = episodes.find((n) => n > cur);
+  const gridMax = Math.max(t.totalEpisodes ?? 0, episodes[episodes.length - 1] ?? 0);
   const [related, single] = await Promise.all([relatedTitles({ id: t.id, category: t.category }), singleQuality(t.id, type, cur)]);
   const hue = t.posterHue ?? (t.id * 47) % 360;
   const label = type === "film" ? t.title : `${t.title} · Eps ${labels[cur] ?? cur}`;
@@ -67,7 +73,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
       <div className="dgrid">
         <div>
           <Player key={`${t.id}:${cur}`} titleId={t.id} slug={t.slug} name={t.title} type={type} episode={cur} hue={hue} label={label} letter={t.title.charAt(0)} poster={posterSrc(t.posterPath)}
-            nextHref={type === "series" && cur < released ? titleHref(t, cur + 1) : null} autoStart={play} single={single} />
+            nextHref={type === "series" && nextEp ? titleHref(t, nextEp) : null} autoStart={play} single={single} />
           <div className="info">
             <h1>Nonton {t.title} ({t.year}) Sub Indo</h1>
             <div className="meta">
@@ -81,6 +87,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
                 const hub = genresOfTags([g])[0];
                 return hub ? <Link key={g} className="badge b-pk" href={`/genre/${hub.slug}`}>{g}</Link> : <span key={g} className="badge b-pk">{g}</span>;
               })}
+              {schedule && <span className="badge b-ok">{schedule}</span>}
               <span className="badge b-neu">{type === "film" ? (t.runtimeMinutes ? `${t.runtimeMinutes} menit` : "Film") : `${t.totalEpisodes ?? released} episode`}</span>
             </div>
             <div style={{ margin: "4px 0 12px" }}><FavButton titleId={t.id} /></div>
@@ -100,8 +107,8 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
             <p className="mu" style={{ fontSize: 13 }}>
               {t.seriesState === "ongoing" ? `${released} dari ${t.totalEpisodes} episode sudah tayang` : `${t.totalEpisodes ?? released} episode`}. Tamu dan akun gratis: episode 1 sampai {FREE_EPISODES}, selanjutnya khusus premium.
             </p>
-            <EpisodeList titleId={t.id} cur={cur} items={Array.from({ length: t.totalEpisodes ?? released }, (_, i) => i + 1).map((n) => ({
-              n, label: labels[n], href: titleHref(t, n), state: n > released ? "unreleased" as const : n > FREE_EPISODES ? "prem" as const : "free" as const,
+            <EpisodeList titleId={t.id} cur={cur} items={Array.from({ length: gridMax || released }, (_, i) => i + 1).map((n) => ({
+              n, label: labels[n], href: titleHref(t, n), state: !episodes.includes(n) ? "unreleased" as const : n > FREE_EPISODES ? "prem" as const : "free" as const,
             }))} />
           </aside>
         ) : (

@@ -58,7 +58,7 @@ function toCard(r: Row): TitleCard {
 }
 
 // Kolom harus dikualifikasi manual: di dalam subquery, ${titles.id} tercetak sebagai "id" dan merujuk ke episodes.id.
-const releasedSql = sql<number>`(select count(*)::int from episodes e where e.title_id = "titles"."id")`.as("released");
+const releasedSql = sql<number>`(select count(*)::int from episodes e where e.title_id = "titles"."id" and e.status = 'ok')`.as("released");
 /** Terbit (semua kategori): dipakai halaman judul, hitungan kategori, dan daftar 18+ yang sengaja dibuka. */
 const publishedAny = eq(titles.status, "published");
 /** Daftar umum (beranda, pencarian, hub, judul terkait) tidak menampilkan kategori 18+. */
@@ -196,7 +196,7 @@ export const getTitle = cache(async (type: "film" | "series", slug: string) => {
   const [t] = await db.select().from(titles).where(and(publishedAny, eq(titles.type, type), eq(titles.slug, slug))).limit(1);
   if (!t) return null;
   const eps = t.type === "series"
-    ? await db.select({ number: episodes.number, label: episodes.label }).from(episodes).where(eq(episodes.titleId, t.id)).orderBy(asc(episodes.number))
+    ? await db.select({ number: episodes.number, label: episodes.label }).from(episodes).where(and(eq(episodes.titleId, t.id), eq(episodes.status, "ok"))).orderBy(asc(episodes.number))
     : [];
   const labels: Record<number, string> = {};
   for (const e of eps) if (e.label) labels[e.number] = e.label;
@@ -238,7 +238,7 @@ export async function singleQuality(titleId: number, type: "film" | "series", ep
   const rows = type === "film"
     ? await db.select({ q: m.quality, u: m.originUrl }).from(m).where(eq(m.titleId, titleId))
     : await db.select({ q: m.quality, u: m.originUrl }).from(m).innerJoin(episodes, eq(episodes.id, m.episodeId))
-      .where(and(eq(episodes.titleId, titleId), eq(episodes.number, ep)));
+      .where(and(eq(episodes.titleId, titleId), eq(episodes.number, ep), eq(episodes.status, "ok")));
   const u480 = rows.find((r) => r.q === "480")?.u, u720 = rows.find((r) => r.q === "720")?.u;
   return !u480 || !u720 || u480.trim() === u720.trim();
 }
