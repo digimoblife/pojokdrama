@@ -3,7 +3,7 @@ import { hit, limited } from "@/lib/limiter";
 import { saweriaOrderView } from "@/lib/orders";
 import { getUser } from "@/lib/user-auth";
 
-/** Status order QRIS milik pengguna yang login. Dipanggil berkala oleh halaman bayar. */
+/** Status order QRIS milik pengguna yang login (dari database). Dipanggil berkala oleh halaman bayar. `qrisId` terisi bila QRIS sudah dibuat. */
 export async function GET(req: Request) {
   const user = await getUser();
   if (!user) return json({ error: "login" }, 401);
@@ -14,5 +14,5 @@ export async function GET(req: Request) {
   if (!/^PD-\d{8}-[0-9A-F]{8}$/.test(inv)) return json({ error: "bad_request" }, 400);
   const v = await saweriaOrderView(user.id, inv);
   if (!v) return json({ error: "not_found" }, 404);
-  return json({ status: v.status });
+  return json({ status: v.status, qrisId: v.status === "pending" ? v.qrisId : null });
 }

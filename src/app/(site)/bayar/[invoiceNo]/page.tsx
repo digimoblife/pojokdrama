@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import QRCode from "qrcode";
 import { saweriaOrderView } from "@/lib/orders";
+import { workerCfg } from "@/lib/saweria";
 import { requireUser } from "@/lib/user-auth";
 import { QrisPay } from "./QrisPay";
 
@@ -15,6 +15,7 @@ export default async function Bayar({ params }: { params: Promise<{ invoiceNo: s
   const v = /^PD-\d{8}-[0-9A-F]{8}$/.test(invoiceNo) ? await saweriaOrderView(u.id, invoiceNo) : null;
   if (!v) redirect("/akun/transaksi");
   if (v.status === "paid") redirect("/akun/transaksi");
+  const w = workerCfg();
 
   if (v.status !== "pending") {
     return (
@@ -28,19 +29,12 @@ export default async function Bayar({ params }: { params: Promise<{ invoiceNo: s
     );
   }
 
-  const svg = v.qrString ? await QRCode.toString(v.qrString, { type: "svg", errorCorrectionLevel: "M", margin: 2, width: 280 }) : "";
   return (
     <div className="card" style={{ maxWidth: 420, margin: "10px auto", textAlign: "center" }}>
       <h1 style={{ fontSize: 20, fontWeight: 800 }}>Bayar dengan QRIS</h1>
       <p className="mu" style={{ margin: "4px 0 12px" }}>{invoiceNo}</p>
       <p style={{ fontSize: 26, fontWeight: 800 }}>Rp {v.amount.toLocaleString("id-ID")}</p>
-      {svg ? (
-        <div style={{ background: "#fff", borderRadius: 12, padding: 8, margin: "14px auto", width: 296, lineHeight: 0 }} role="img" aria-label="Kode QRIS" dangerouslySetInnerHTML={{ __html: svg }} />
-      ) : (
-        <p className="mu" style={{ margin: "20px 0" }}>QRIS belum bisa ditampilkan. <Link href={`/bayar/${invoiceNo}`}>Muat ulang</Link>.</p>
-      )}
-      <p className="mu" style={{ fontSize: 13 }}>Buka aplikasi e-wallet atau mobile banking, pilih Scan QRIS, lalu bayar sesuai nominal.</p>
-      <QrisPay invoiceNo={invoiceNo} expiresAt={v.expiresAt.getTime()} />
+      {w ? <QrisPay invoiceNo={invoiceNo} expiresAt={v.expiresAt.getTime()} amount={v.amount} workerUrl={w.url} /> : <p className="mu" style={{ margin: "20px 0" }}>Pembayaran belum dikonfigurasi. Hubungi admin.</p>}
     </div>
   );
 }

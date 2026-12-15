@@ -19,7 +19,7 @@ import { checkVideoUrl } from "@/lib/url-check";
 import { sourceRows } from "@/lib/admin-data";
 import { apiKeyPrefix, credOf, getPaymentMode, loadCreds, problemOf, saveCred, setPaymentMode, WEBHOOK_PREFIX, type Mode } from "@/lib/payment-config";
 import { pingKey } from "@/lib/poketo";
-import { resolveUserId, SaweriaError, validUsername } from "@/lib/saweria";
+import { validUsername, workerCfg } from "@/lib/saweria";
 import { getProvider, loadSaweria, saveSaweriaStreamKey, saveSaweriaUsername, setProvider, type Provider } from "@/lib/saweria-config";
 import { grantMembership, revokeMembership } from "@/lib/membership";
 import { sendResetLink } from "@/lib/reset";
@@ -557,12 +557,12 @@ export async function saveSaweria(formData: FormData) {
 
 export async function testSaweria() {
   await requireAdmin();
-  const { username } = await loadSaweria();
+  const { username, streamKey } = await loadSaweria();
+  // Saweria menolak IP server ini (luar Indonesia), jadi pengujian ke Saweria tidak bisa dari server: QRIS dibuat browser pembeli lewat Worker.
   if (!username) go(payBack, { err: "Username Saweria belum diisi." });
-  try { await resolveUserId(username); } catch (e) {
-    go(payBack, { err: e instanceof SaweriaError ? e.message : "Gagal menguji Saweria." });
-  }
-  go(payBack, { ok: `Akun Saweria ${username} ditemukan. QRIS siap dibuat.` });
+  if (!workerCfg()) go(payBack, { err: "Worker QRIS belum dikonfigurasi (QRIS_WORKER_URL dan QRIS_WORKER_SECRET di .env server)." });
+  if (!streamKey) go(payBack, { err: "Stream key belum diisi: tanpa webhook Saweria, pembayaran tidak akan terdeteksi lunas." });
+  go(payBack, { ok: `Konfigurasi lengkap untuk ${username}. QRIS dibuat di browser pembeli, pelunasan lewat webhook. Uji penuh dengan satu pembelian paket termurah.` });
 }
 
 export async function saveProvider(formData: FormData) {

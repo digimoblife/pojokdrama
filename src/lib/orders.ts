@@ -1,13 +1,13 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { SITE_URL } from "./config";
 import { track } from "./analytics";
 import { grantMembership } from "./membership";
 import { credOf, envOf, getPaymentMode } from "./payment-config";
 import { createInvoice, getInvoice, POKETO_MIN_AMOUNT, type PoketoInvoice, type WebhookEvent } from "./poketo";
-import { checkQris, createQris, SAWERIA_MIN_AMOUNT, SAWERIA_PATH, SAWERIA_TTL_MIN, type SaweriaHook } from "./saweria";
+import { makeQrisToken, SAWERIA_MIN_AMOUNT, SAWERIA_PATH, SAWERIA_TTL_MIN, validQrisId, verifyAttestation, workerCfg, type SaweriaHook } from "./saweria";
 import { getProvider, loadSaweria } from "./saweria-config";
 import type { User } from "./user-auth";
 
@@ -29,15 +29,8 @@ export async function createOrder(user: User, planCode: string): Promise<CreateR
   const [open] = await db.select().from(o)
     .where(and(eq(o.userId, user.id), eq(o.planId, plan.id), eq(o.amount, plan.price), eq(o.status, "pending"), gt(o.expiresAt, new Date())))
     .limit(1);
-  if (open?.paymentUrl && open.gatewayRef && isSaweria(open)) {
-    // Order QRIS Saweria yang masih berlaku dipakai ulang; yang ternyata sudah dibayar diselesaikan dulu.
-    const q = await checkQris(open.gatewayRef);
-    if (q.state === "paid" && q.amount === open.amount) {
-      await settlePaid(open, new Date(), "QRIS");
-      return { error: "Pembayaran sebelumnya sudah diterima. Cek Riwayat Transaksi." };
-    }
-    return { ok: true, paymentUrl: open.paymentUrl, invoiceNo: open.invoiceNo };
-  }
+  // Order QRIS Saweria yang masih berlaku dipakai ulang (QRIS-nya dibuat browser di halaman bayar; pelunasan lewat webhook).
+  if (open?.paymentUrl && isSaweria(open)) return { ok: true, paymentUrl: open.paymentUrl, invoiceNo: open.invoiceNo };
   if (open?.paymentUrl && open.gatewayRef) {
     // Pakai ulang hanya bila Poketo masih menganggap invoice itu pending (bisa saja sudah kedaluwarsa sebelum webhook tiba).
     const live = await getInvoice(await credOf(mode), open.gatewayRef).catch(() => null);
@@ -122,50 +115,61 @@ async function settlePaid(order: Order, paidAt: Date, method: string | null): Pr
 
 async function createSaweriaOrder(user: User, plan: typeof schema.plans.$inferSelect, invoiceNo: string): Promise<CreateResult> {
   const cfg = await loadSaweria();
-  if (!cfg.username) return { error: "Pembayaran belum dikonfigurasi. Hubungi admin." };
+  if (!cfg.username || !workerCfg()) return { error: "Pembayaran belum dikonfigurasi. Hubungi admin." };
   const o = schema.orders;
   const expiresAt = new Date(Date.now() + SAWERIA_TTL_MIN * 60e3);
   const paymentUrl = `${SAWERIA_PATH}${invoiceNo}`;
-  const [row] = await db.insert(o).values({ invoiceNo, userId: user.id, planId: plan.id, amount: plan.price, status: "pending", method: "QRIS", paymentUrl, expiresAt }).returning({ id: o.id });
-  try {
-    // Tampil di dashboard Saweria: pesan = email pembeli + nomor invoice agar admin mudah menelusuri (tanpa nama paket).
-    // Kolom email donatur diisi alamat acak supaya Saweria tidak menerima email pembeli sebagai data kontak. Pencocokan memakai id donasi.
-    const q = await createQris({ username: cfg.username, amount: plan.price, name: "Anonim", email: `${randomBytes(5).toString("hex")}@example.com`, message: `${user.email.slice(0, 150)} ${invoiceNo}` });
-    await db.update(o).set({ gatewayRef: q.id }).where(eq(o.id, row.id));
-    await track({ type: "checkout_start", path: "/harga", value: plan.price });
-    return { ok: true, paymentUrl, invoiceNo };
-  } catch (e) {
-    await db.update(o).set({ status: "failed" }).where(eq(o.id, row.id));
-    console.error("[saweria] createQris gagal", invoiceNo, e);
-    return { error: "Gagal membuat QRIS. Coba lagi sebentar lagi." };
-  }
+  // QRIS dibuat browser pembeli di halaman bayar (Saweria menolak IP luar Indonesia), jadi di sini hanya order pending.
+  await db.insert(o).values({ invoiceNo, userId: user.id, planId: plan.id, amount: plan.price, status: "pending", method: "QRIS", paymentUrl, expiresAt });
+  await track({ type: "checkout_start", path: "/harga", value: plan.price });
+  return { ok: true, paymentUrl, invoiceNo };
 }
 
 export type SaweriaView =
   | { status: "paid" }
   | { status: "expired" | "failed" | "refunded" }
-  | { status: "pending"; qrString: string; amount: number; expiresAt: Date };
+  | { status: "pending"; amount: number; expiresAt: Date; qrisId: string | null };
 
-/** Status order QRIS Saweria milik `userId`. Memeriksa Saweria bila masih pending, dan menyelesaikan order bila sudah dibayar. */
+/** Status order QRIS Saweria milik `userId`, dari database saja. Pelunasan datang lewat webhook (`applySaweriaHook`). */
 export async function saweriaOrderView(userId: number, invoiceNo: string): Promise<SaweriaView | null> {
   const o = schema.orders;
   const [order] = await db.select().from(o).where(and(eq(o.invoiceNo, invoiceNo), eq(o.userId, userId))).limit(1);
   if (!order || !isSaweria(order)) return null;
   if (order.status === "paid") return { status: "paid" };
   if (order.status !== "pending") return { status: order.status };
-  if (!order.gatewayRef) return { status: "failed" };
-  const q = await checkQris(order.gatewayRef);
-  if (q.state === "paid" && q.amount === order.amount) {
-    await settlePaid(order, new Date(), "QRIS");
-    return { status: "paid" };
-  }
   const expiresAt = order.expiresAt ?? new Date(0);
   if (expiresAt <= new Date()) {
     await db.update(o).set({ status: "expired" }).where(and(eq(o.id, order.id), eq(o.status, "pending")));
     return { status: "expired" };
   }
-  if (q.state !== "pending" || q.amount !== order.amount) return { status: "pending", qrString: "", amount: order.amount, expiresAt };
-  return { status: "pending", qrString: q.qrString, amount: order.amount, expiresAt };
+  return { status: "pending", amount: order.amount, expiresAt, qrisId: order.gatewayRef };
+}
+
+export type QrisTicket = { workerUrl: string; token: string } | { error: string };
+
+/** Token singkat agar browser pembeli boleh membuat QRIS untuk SATU order pending milik `userId` (nominal dan username dari server). */
+export async function qrisTicket(user: User, invoiceNo: string): Promise<QrisTicket> {
+  const w = workerCfg(), cfg = await loadSaweria();
+  if (!w || !cfg.username) return { error: "not_configured" };
+  const v = await saweriaOrderView(user.id, invoiceNo);
+  if (!v || v.status !== "pending") return { error: "not_pending" };
+  if (v.qrisId) return { error: "already_created" };
+  return { workerUrl: w.url, token: makeQrisToken(w.secret, { inv: invoiceNo, amt: v.amount, u: cfg.username, m: `${user.email.slice(0, 150)} ${invoiceNo}` }) };
+}
+
+/** Simpan id donasi hasil pembuatan QRIS di browser setelah tanda tangan Worker terbukti. Hanya sekali per order. */
+export async function bindQris(user: User, invoiceNo: string, id: string, att: string): Promise<{ qrisId: string } | { error: string }> {
+  const w = workerCfg();
+  if (!w || !validQrisId(id)) return { error: "bad_request" };
+  const o = schema.orders;
+  const [order] = await db.select().from(o).where(and(eq(o.invoiceNo, invoiceNo), eq(o.userId, user.id))).limit(1);
+  if (!order || !isSaweria(order) || order.status !== "pending") return { error: "not_pending" };
+  if (order.gatewayRef) return { qrisId: order.gatewayRef };
+  if (!verifyAttestation(w.secret, invoiceNo, id, order.amount, att)) return { error: "bad_signature" };
+  const [bound] = await db.update(o).set({ gatewayRef: id }).where(and(eq(o.id, order.id), isNull(o.gatewayRef))).returning({ ref: o.gatewayRef });
+  if (bound) return { qrisId: id };
+  const [again] = await db.select({ ref: o.gatewayRef }).from(o).where(eq(o.id, order.id)).limit(1);
+  return again?.ref ? { qrisId: again.ref } : { error: "conflict" };
 }
 
 /** Webhook resmi Saweria (cadangan polling). Dicocokkan lewat id donasi yang disimpan saat QRIS dibuat. */

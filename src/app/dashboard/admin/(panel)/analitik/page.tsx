@@ -19,7 +19,7 @@ const share = (items: [string, number][], names: Record<string, string>): [strin
   return items.map(([k, v]) => [names[k] ?? k, (v / sum) * 100]);
 };
 const hours = (s: number) => s / 3600;
-const fmtH = (h: number) => (h < 10 ? h.toFixed(1).replace(".", ",") : fmtN(h));
+const fmtH = (h: number) => (h < 1 ? `${fmtN(Math.round(h * 60))} mnt` : h < 10 ? h.toFixed(1).replace(".", ",") : fmtN(h));
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("id-ID", { dateStyle: "medium", timeZone: "UTC" });
 
 function range(sp: Awaited<SP>, today: string): { p: Period; from: string; to: string } {

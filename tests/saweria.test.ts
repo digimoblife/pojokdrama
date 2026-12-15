@@ -24,26 +24,6 @@ test("username divalidasi", async () => {
   assert.ok(!validUsername(""));
 });
 
-test("userId dibaca dari __NEXT_DATA__", async () => {
-  const { parseUserId } = await load();
-  const html = (id: unknown) => `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { data: { id } } } })}</script></html>`;
-  assert.equal(parseUserId(html("e75143c8-f5a2-4d59-a306-7348e125d106")), "e75143c8-f5a2-4d59-a306-7348e125d106");
-  assert.equal(parseUserId(html(123)), null);
-  assert.equal(parseUserId(html("../etc")), null);
-  assert.equal(parseUserId("<html></html>"), null);
-});
-
-test("status QRIS: kosong = lunas, galat/tak cocok tidak pernah lunas", async () => {
-  const { interpretStatus } = await load();
-  const id = "47c6db26-0d71-41bf-8039-3b8def0e6ba1";
-  assert.deepEqual(interpretStatus(id, { data: { id, qr_string: "000201", amount_raw: 1000 } }), { state: "pending", qrString: "000201", amount: 1000 });
-  assert.deepEqual(interpretStatus(id, { data: { id, qr_string: "", amount_raw: 1000 } }), { state: "paid", amount: 1000 });
-  assert.equal(interpretStatus(id, { data: { id: "lain", qr_string: "", amount_raw: 1000 } }).state, "unknown");
-  assert.equal(interpretStatus(id, { data: { id, amount_raw: 1000 } }).state, "unknown");
-  assert.equal(interpretStatus(id, null).state, "unknown");
-  assert.equal(interpretStatus(id, { error: "x" }).state, "unknown");
-});
-
 test("webhook: tanda tangan sah diterima", async () => {
   const { verifyHook } = await load();
   assert.equal(verifyHook(JSON.stringify(hook), sig(), KEY).id, hook.id);
@@ -56,4 +36,50 @@ test("webhook: ditolak bila tanda tangan salah, kunci salah, atau isi diubah", a
   assert.throws(() => verifyHook(JSON.stringify(hook), sig(hook, "kunci-lain"), KEY), /signature_mismatch/);
   assert.throws(() => verifyHook(JSON.stringify({ ...hook, amount_raw: 999999 }), sig(), KEY), /signature_mismatch/);
   assert.throws(() => verifyHook("bukan json", sig(), KEY), /body_malformed/);
+});
+
+/* Token dan tanda tangan hasil harus kompatibel dengan Worker (qris-worker/src/auth.ts). */
+const SECRET = "worker-secret-123456";
+
+/* Format yang dibaca Worker (qris-worker/src/auth.ts readToken): `${base64url(JSON)}.${hex(HMAC(secret, "tok." + base64url))}`. */
+const hex = (secret: string, msg: string) => createHmac("sha256", secret).update(msg).digest("hex");
+
+test("QRIS: token berformat yang dibaca Worker, memuat kedaluwarsa singkat", async () => {
+  const { makeQrisToken, TOKEN_TTL_SEC } = await load();
+  const now = 1_800_000_000;
+  const t = { inv: "PD-20261213-ABCD1234", amt: 49000, u: "digitalkan", m: "a@b.c PD-20261213-ABCD1234" };
+  const [p, sig] = makeQrisToken(SECRET, t, now).split(".");
+  assert.equal(sig, hex(SECRET, `tok.${p}`));
+  assert.deepEqual(JSON.parse(Buffer.from(p, "base64url").toString()), { ...t, exp: now + TOKEN_TTL_SEC });
+  assert.ok(TOKEN_TTL_SEC <= 300);
+  assert.notEqual(makeQrisToken("rahasia-lain-0000000", t, now).split(".")[1], sig);
+});
+
+test("QRIS: tanda tangan hasil Worker diverifikasi, dan terikat pada invoice, id, dan nominal", async () => {
+  const { verifyAttestation } = await load();
+  const inv = "PD-20261213-ABCD1234", id = "47c6db26-0d71-41bf-8039-3b8def0e6ba1";
+  const att = hex(SECRET, `res.${inv}|${id}|49000`); // bentuk yang dikeluarkan Worker (attest)
+  assert.ok(verifyAttestation(SECRET, inv, id, 49000, att));
+  assert.ok(!verifyAttestation(SECRET, inv, id, 1000, att), "nominal lain");
+  assert.ok(!verifyAttestation(SECRET, "PD-20261213-FFFFFFFF", id, 49000, att), "invoice lain");
+  assert.ok(!verifyAttestation(SECRET, inv, "47c6db26-0d71-41bf-8039-000000000000", 49000, att), "id lain");
+  assert.ok(!verifyAttestation("rahasia-lain-0000000", inv, id, 49000, att), "rahasia lain");
+  assert.ok(!verifyAttestation(SECRET, inv, id, 49000, ""));
+});
+
+test("QRIS: workerCfg butuh URL dan rahasia minimal 16 karakter", async () => {
+  const { workerCfg } = await load();
+  delete process.env.QRIS_WORKER_URL; delete process.env.QRIS_WORKER_SECRET;
+  assert.equal(workerCfg(), null);
+  process.env.QRIS_WORKER_URL = "https://w.test/"; process.env.QRIS_WORKER_SECRET = "pendek";
+  assert.equal(workerCfg(), null);
+  process.env.QRIS_WORKER_SECRET = SECRET;
+  assert.deepEqual(workerCfg(), { url: "https://w.test", secret: SECRET });
+  delete process.env.QRIS_WORKER_URL; delete process.env.QRIS_WORKER_SECRET;
+});
+
+test("username divalidasi", async () => {
+  const { validUsername } = await load();
+  assert.ok(validUsername("digitalkan"));
+  assert.ok(!validUsername("a/b") && !validUsername("../x") && !validUsername(""));
 });
