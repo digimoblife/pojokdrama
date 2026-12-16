@@ -4,6 +4,7 @@ import { currentSubject, json } from "@/lib/api";
 import { quotaStatus } from "@/lib/play";
 import { getSettings } from "@/lib/settings";
 import { promoFor } from "@/lib/promo";
+import { popupFor } from "@/lib/popup";
 
 /** Status pengguna untuk navigasi dan pemutar. Halaman publik tetap bisa di-cache karena data ini diambil di klien. */
 export async function GET(req: Request) {
@@ -30,5 +31,6 @@ export async function GET(req: Request) {
     fav,
     ticketUnread,
     promo,
+    popup: await popupFor(user ? { id: user.id, premium: user.premium.active } : null),
   });
 }

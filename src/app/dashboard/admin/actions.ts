@@ -12,7 +12,11 @@ import {
 import { verifyPassword } from "@/lib/password";
 import { COUNTRY_BY_CATEGORY, parseImport, parseReleaseDate, splitCast, type ImportResult, type TitlePlan } from "@/lib/import";
 import { commitImport } from "@/lib/import-commit";
-import { unlink } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import sharp from "sharp";
+import { getPopup, savePopupConfig } from "@/lib/popup";
+import { POPUP_URL, parsePopupLink, type PopupConfig } from "@/lib/popup-core";
 import path from "node:path";
 import { POSTER_FILE, posterDir, processTitlePoster, runPosterQueue } from "@/lib/posters";
 import { checkVideoUrl } from "@/lib/url-check";
@@ -587,4 +591,62 @@ export async function saveProvider(formData: FormData) {
   await audit(admin.id, `Gateway pembayaran aktif: ${provider}`, "settings");
   refresh();
   go(payBack, { ok: `Gateway aktif sekarang ${provider === "saweria" ? "Saweria (QRIS)" : "Poketo"}.` });
+}
+
+/* ---------- popup promo ---------- */
+
+const POPUP_MAX = 3 * 1024 * 1024;
+
+export async function savePopup(formData: FormData) {
+  const admin = await requireAdmin();
+  const back = `${ADMIN_PATH}/popup`;
+  const cur = await getPopup();
+  const link = parsePopupLink(str(formData, "link"));
+  if (link === null) go(back, { err: "URL tujuan harus diawali / (halaman situs ini) atau https://." });
+  const hours = parseInt(str(formData, "hours"), 10);
+  if (!(hours >= 1 && hours <= 720)) go(back, { err: "Jeda tampil harus 1 sampai 720 jam." });
+  const next: PopupConfig = {
+    enabled: formData.get("enabled") === "on",
+    image: cur.image,
+    alt: str(formData, "alt").replace(/\s+/g, " ").slice(0, 200),
+    link,
+    audience: str(formData, "audience") === "all" ? "all" : "new",
+    hours,
+  };
+
+  const file = formData.get("image");
+  let newName: string | null = null;
+  if (file instanceof File && file.size > 0) {
+    if (file.size > POPUP_MAX) go(back, { err: "Gambar lebih dari 3 MB. Perkecil dulu." });
+    const out = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 40_000_000, failOn: "error" })
+      .rotate().resize({ width: 1080, withoutEnlargement: true }).webp({ quality: 85 }).toBuffer()
+      .catch(() => null);
+    if (!out) go(back, { err: "Berkas bukan gambar yang valid (JPG, PNG, atau WebP)." });
+    newName = `popup-${createHash("sha256").update(out).digest("hex").slice(0, 12)}.webp`;
+    const dir = posterDir();
+    await mkdir(dir, { recursive: true });
+    const tmp = path.join(dir, `.${newName}.tmp`);
+    await writeFile(tmp, out);
+    await rename(tmp, path.join(dir, newName));
+    next.image = `/poster/${newName}`;
+  } else if (formData.get("remove_image") === "on") {
+    next.image = "";
+  }
+  if (next.enabled && !next.image) go(back, { err: "Unggah gambar dulu sebelum mengaktifkan popup." });
+
+  await savePopupConfig(next);
+  // Hapus unggahan lama yang tidak dipakai lagi (gambar statis bawaan tidak disentuh).
+  const old = POPUP_URL.exec(cur.image)?.[1];
+  if (old && next.image !== cur.image) await unlink(path.join(posterDir(), old)).catch(() => {});
+
+  const changes: string[] = [];
+  if (next.enabled !== cur.enabled) changes.push(next.enabled ? "diaktifkan" : "dinonaktifkan");
+  if (next.image !== cur.image) changes.push(newName ? `gambar diganti (${newName})` : "gambar dihapus");
+  if (next.link !== cur.link) changes.push(`tujuan: ${cur.link || "-"} menjadi ${next.link || "-"}`);
+  if (next.audience !== cur.audience) changes.push(`tampil untuk: ${next.audience}`);
+  if (next.hours !== cur.hours) changes.push(`jeda: ${cur.hours} jam menjadi ${next.hours} jam`);
+  if (next.alt !== cur.alt) changes.push("teks alternatif diubah");
+  if (changes.length) await audit(admin.id, `Popup promo: ${changes.join("; ")}`, "settings");
+  refresh();
+  go(back, { ok: changes.length ? "Popup disimpan." : "Tidak ada perubahan." });
 }

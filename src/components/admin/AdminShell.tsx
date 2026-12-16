@@ -16,6 +16,7 @@ const ITEMS = [
   { href: "/video", label: "Video bermasalah", icon: "alert", badge: "problems" },
   { href: "/paket", label: "Paket & harga", icon: "gear" },
   { href: "/pembayaran", label: "Pembayaran", icon: "gear" },
+  { href: "/popup", label: "Popup promo", icon: "gear" },
   { href: "/seo", label: "SEO", icon: "search" },
   { href: "/pengaturan", label: "Pengaturan", icon: "shield" },
 ];
