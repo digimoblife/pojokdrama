@@ -304,6 +304,24 @@ describe("API katalog", () => {
     assert.equal((await counts()).episodes, 4);
   });
 
+  T("semua 12 kategori resmi bisa disinkronkan (serial dan film), 18+ selalu draft, kategori asing ke Lainnya", async () => {
+    await m.config.setMode("full");
+    const cats = ["Drama Korea", "Drama China", "Drama Jepang", "Drama Thailand", "Film Korea", "Film China", "Film Jepang", "Film Thailand", "Variety Show", "Running Man", "18+", "Lainnya"];
+    const items = cats.map((c, i) => c.startsWith("Film ")
+      ? film({ source_slug: `c${i}`, title: `Judul ${i}`, categories: [c] })
+      : title({ source_slug: `c${i}`, title: `Judul ${i}`, categories: [c], total_episodes: null, schedule: null }));
+    const r = await commit(body(...items));
+    assert.equal((r.body.conflicts as unknown[]).length, 0);
+    const rows = await m.db.select().from(m.schema.titles).orderBy(m.schema.titles.id);
+    assert.deepEqual(rows.map((x) => x.category), cats);
+    assert.deepEqual(rows.map((x) => x.status), cats.map((c) => (c === "18+" ? "draft" : "published")));
+    assert.deepEqual(rows.map((x) => x.type), cats.map((c) => (c.startsWith("Film ") ? "film" : "series")));
+    // Kategori asing: masuk Lainnya sebagai draft, nama aslinya tetap jadi tag.
+    await commit(body(title({ source_slug: "anime-1", title: "Anime Satu", categories: ["Anime", "Action"], total_episodes: null, schedule: null })));
+    const [a] = await m.db.select().from(m.schema.titles).where(sql`title = 'Anime Satu'`);
+    assert.equal(a.category, "Lainnya"); assert.equal(a.status, "draft"); assert.ok(a.tags.includes("Anime"));
+  });
+
   T("URL bukan mp4 menjadi konflik", async () => {
     const r2 = await commit(body(title({ episodes: [ep("1"), ep("2", { url_480: "http://v.test/a.m3u8", url_720: "" })] })));
     assert.ok((r2.body.conflicts as { code: string }[]).some((c) => c.code === "INVALID_URL"));
