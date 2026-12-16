@@ -25,6 +25,7 @@ export default async function Harga({ searchParams }: { searchParams: Promise<{ 
   const FREE_EPISODES = (await getSettings())["quota.free_episodes_per_series"];
   const plans = await db.select().from(schema.plans).where(eq(schema.plans.isActive, true)).orderBy(asc(schema.plans.sort));
   const promo = newBuyer && !isLife ? promoSummary(plans) : null;
+  const anyPromo = plans.some((p) => priceFor(p, newBuyer).kind === "new_user");
   return (
     <div className="container">
       <div className="ph">
@@ -42,7 +43,7 @@ export default async function Harga({ searchParams }: { searchParams: Promise<{ 
           return (
             <div key={p.id} className={`plan ${hot ? "hot" : ""}${p.isLifetime ? " life" : ""}`}>
               {p.tag && <span className={`tag badge ${hot ? "b-pk" : "b-pre"}`} style={hot ? { background: "var(--pr)", color: "var(--on)" } : undefined}>{p.tag}</span>}
-              <h3>{p.name}</h3>{promo && <div className="pd"><s>{rp(pr.listPrice)}</s> <span className="badge b-pre">Khusus pengguna baru</span></div>}<div className="pr">{rp(pr.amount)}</div><div className="pd">{per}</div>
+              <h3>{p.name}</h3>{anyPromo && <div className="pd pold" aria-hidden={!promo}>{promo && <><s>{rp(pr.listPrice)}</s><span className="badge b-pre">Khusus pengguna baru</span></>}</div>}<div className="pr">{rp(pr.amount)}</div><div className="pd">{per}</div>
               <ul>
                 <li><Icon name="check" />Tanpa batas kuota harian</li>
                 <li><Icon name="check" />Kualitas 480p dan 720p</li>
