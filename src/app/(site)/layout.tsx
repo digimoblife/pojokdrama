@@ -5,6 +5,7 @@ import { hubLinks } from "@/lib/hubs";
 import { getSeo } from "@/lib/seo";
 import { Analytics } from "@/components/Analytics";
 import { Track } from "@/components/Track";
+import { PromoPopup } from "@/components/PromoPopup";
 
 export const revalidate = 300;
 
@@ -17,6 +18,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <Footer hubs={hubLinks(hubs).map((h) => (h.label === "Genre" ? { ...h, links: [...h.links.slice(0, 8), { href: "/genre", label: "Semua genre" }] } : h))} />
       <Analytics id={seo["seo.ga4_id"]} />
       <Track />
+      <PromoPopup />
     </div>
   );
 }

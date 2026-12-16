@@ -368,3 +368,12 @@ footer .fhub b{color:var(--tx);font-weight:700}
 .promox{border:0;background:none;color:var(--mu);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
 .upsell s,.ql s{opacity:.7}
 .promonote{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--pt);margin:0 0 10px}
+
+/* Popup promo bergambar */
+.popback{position:fixed;inset:0;z-index:200;background:rgba(10,6,12,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.popbox{position:relative;max-width:100%;max-height:100%;display:flex}
+.popbox a{display:block;line-height:0}
+.popbox img{display:block;width:auto;height:auto;max-width:min(92vw,480px);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);object-fit:contain;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.popx{position:absolute;top:-12px;right:-12px;z-index:1;width:40px;height:40px;border-radius:50%;border:2px solid #fff;background:#1c1018;color:#fff;font-size:26px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.popx:hover{background:var(--pr)}
+@media (max-width:560px){.popx{top:-8px;right:-4px}}
