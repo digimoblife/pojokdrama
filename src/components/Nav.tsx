@@ -28,7 +28,7 @@ function toggleTheme() {
   try { localStorage.setItem("theme", next); } catch {}
 }
 
-type MeNav = { ticketUnread?: number; user: { name: string; premium: boolean; lifetime: boolean; premiumUntil: string | null } | null };
+type MeNav = { ticketUnread?: number; promo?: { from: number } | null; user: { name: string; premium: boolean; lifetime: boolean; premiumUntil: string | null } | null };
 
 function premInfo(u: NonNullable<MeNav["user"]>) {
   if (u.lifetime) return "Premium Lifetime";
@@ -93,7 +93,7 @@ export function Nav({ counts }: { counts: Counts }) {
               <>
                 {me.user.premium
                   ? <span className="badge b-pre navb" title={premInfo(me.user)}><Icon name="crown" /><span className="hm">{premInfo(me.user)}</span></span>
-                  : <Link className="badge b-pre upb hl" href="/harga"><Icon name="crown" />Belum berlangganan Premium</Link>}
+                  : <Link className="badge b-pre upb hl" href="/harga"><Icon name="crown" />{me.promo ? `Premium mulai Rp ${me.promo.from.toLocaleString("id-ID")}` : "Belum berlangganan Premium"}</Link>}
                 <Link className="avatar" href="/akun" aria-label="Profil">{me.user.name.charAt(0).toUpperCase()}</Link>
               </>
             ) : (

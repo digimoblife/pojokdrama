@@ -7,7 +7,7 @@ import { Select } from "./Select";
 import { localPos, markDone, saveProg } from "@/lib/progress";
 
 type Quality = "480" | "720";
-type Me = { role: "guest" | "free" | "premium"; quota: { used: number; limit: number | null }; freeEpisodes: number; freeQuota: number };
+type Me = { promo?: { from: number } | null; role: "guest" | "free" | "premium"; quota: { used: number; limit: number | null }; freeEpisodes: number; freeQuota: number };
 type Block = "quota" | "ip_limit" | "premium_quality" | "premium_episode" | "revoked" | "not_found" | "error" | "rate_limited" | "age_required";
 type Sess = { id: number; commitSeconds: number };
 
@@ -380,6 +380,9 @@ export function Player({ titleId, slug, name, type, episode, hue, label, letter,
               <span className="badge b-pk">{b.badge}</span>
               <h2>{b.h}</h2>
               <p>{b.p}</p>
+              {me?.promo && (block === "quota" || block === "premium_episode" || block === "premium_quality") && (
+                <p className="promonote"><Icon name="crown" />Pengguna baru: Premium mulai Rp {me.promo.from.toLocaleString("id-ID")} untuk pembelian pertama.</p>
+              )}
               <div className="pacts">{b.acts}</div>
               {block !== "revoked" && <button className="x" aria-label="Tutup" onClick={() => setBlock(null)}><Icon name="x" /></button>}
             </div>
@@ -419,7 +422,7 @@ export function Player({ titleId, slug, name, type, episode, hue, label, letter,
             <span>Kuota hari ini: <b>{me.quota.used} dari {me.quota.limit}</b>{sess && !committed ? ` · terpakai setelah ditonton ${Math.round(sess.commitSeconds / 60)} menit` : ""}</span>
             {me.role === "guest"
               ? <Link className="ql" href={daftar}>Daftar untuk {me.freeQuota} kuota</Link>
-              : <Link className="badge b-pre upb ql" href="/harga"><Icon name="crown" />Belum berlangganan Premium</Link>}
+              : <Link className="badge b-pre upb ql" href="/harga"><Icon name="crown" />{me.promo ? `Premium mulai Rp ${me.promo.from.toLocaleString("id-ID")}` : "Belum berlangganan Premium"}</Link>}
           </>
         )}
         {type === "series" && (

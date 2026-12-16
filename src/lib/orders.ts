@@ -1,10 +1,11 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { SITE_URL } from "./config";
 import { track } from "./analytics";
 import { grantMembership } from "./membership";
+import { priceFor, type Priced } from "./pricing";
 import { credOf, envOf, getPaymentMode } from "./payment-config";
 import { createInvoice, getInvoice, POKETO_MIN_AMOUNT, type PoketoInvoice, type WebhookEvent } from "./poketo";
 import { makeQrisToken, SAWERIA_MIN_AMOUNT, SAWERIA_PATH, SAWERIA_TTL_MIN, validQrisId, verifyAttestation, workerCfg, type SaweriaHook } from "./saweria";
@@ -12,6 +13,13 @@ import { getProvider, loadSaweria } from "./saweria-config";
 import type { User } from "./user-auth";
 
 const INVOICE_TTL_MIN = 24 * 60; // PRD 4.3: order pending kedaluwarsa 24 jam
+
+/** Pengguna baru = belum pernah punya order lunas (atau yang di-refund). Pemberian premium manual dari admin tidak dihitung. */
+export async function isNewBuyer(userId: number): Promise<boolean> {
+  const o = schema.orders;
+  const [r] = await db.select({ id: o.id }).from(o).where(and(eq(o.userId, userId), inArray(o.status, ["paid", "refunded"]))).limit(1);
+  return !r;
+}
 
 export type CreateResult = { ok: true; paymentUrl: string; invoiceNo: string } | { error: string };
 
@@ -22,12 +30,13 @@ export async function createOrder(user: User, planCode: string): Promise<CreateR
   if (user.premium.active && user.premium.lifetime) return { error: "Akunmu sudah Premium Lifetime." };
   const provider = await getProvider();
   const min = provider === "saweria" ? SAWERIA_MIN_AMOUNT : POKETO_MIN_AMOUNT;
-  if (plan.price < min) return { error: `Pembayaran minimal Rp ${min.toLocaleString("id-ID")}. Harga paket ini di bawah batas gateway.` };
+  const pr = priceFor(plan, await isNewBuyer(user.id));
+  if (pr.amount < min) return { error: `Pembayaran minimal Rp ${min.toLocaleString("id-ID")}. Harga paket ini di bawah batas gateway.` };
 
   const mode = await getPaymentMode();
   const o = schema.orders;
   const [open] = await db.select().from(o)
-    .where(and(eq(o.userId, user.id), eq(o.planId, plan.id), eq(o.amount, plan.price), eq(o.status, "pending"), gt(o.expiresAt, new Date())))
+    .where(and(eq(o.userId, user.id), eq(o.planId, plan.id), eq(o.amount, pr.amount), eq(o.status, "pending"), gt(o.expiresAt, new Date())))
     .limit(1);
   // Order QRIS Saweria yang masih berlaku dipakai ulang (QRIS-nya dibuat browser di halaman bayar; pelunasan lewat webhook).
   if (open?.paymentUrl && isSaweria(open)) return { ok: true, paymentUrl: open.paymentUrl, invoiceNo: open.invoiceNo };
@@ -41,18 +50,20 @@ export async function createOrder(user: User, planCode: string): Promise<CreateR
   }
 
   const invoiceNo = `PD-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(4).toString("hex").toUpperCase()}`;
-  if (provider === "saweria") return createSaweriaOrder(user, plan, invoiceNo);
+  // Satu tagihan promo pending per pengguna: yang lain dibatalkan agar promo tidak bisa dibayar dua kali.
+  if (pr.kind === "new_user") await db.update(o).set({ status: "failed" }).where(and(eq(o.userId, user.id), eq(o.status, "pending"), eq(o.priceKind, "new_user"), ne(o.planId, plan.id)));
+  if (provider === "saweria") return createSaweriaOrder(user, plan, invoiceNo, pr);
   const expiresAt = new Date(Date.now() + INVOICE_TTL_MIN * 60e3);
-  const [row] = await db.insert(o).values({ invoiceNo, userId: user.id, planId: plan.id, amount: plan.price, status: "pending", expiresAt }).returning({ id: o.id });
+  const [row] = await db.insert(o).values({ invoiceNo, userId: user.id, planId: plan.id, amount: pr.amount, priceKind: pr.kind, listPrice: pr.listPrice, status: "pending", expiresAt }).returning({ id: o.id });
   try {
     const inv = await createInvoice(await credOf(mode), {
-      referenceId: invoiceNo, amount: plan.price, title: plan.name,
+      referenceId: invoiceNo, amount: pr.amount, title: plan.name,
       description: `PojokDrama ${plan.name}`, customer: { name: user.name, email: user.email },
       expiresInMinutes: INVOICE_TTL_MIN, redirectUrl: `${SITE_URL}/akun/transaksi`,
-      metadata: { orderId: row.id, userId: user.id, plan: plan.code, mode },
+      metadata: { orderId: row.id, userId: user.id, plan: plan.code, mode, priceKind: pr.kind },
     });
     await db.update(o).set({ gatewayRef: inv.id, paymentUrl: inv.paymentUrl }).where(eq(o.id, row.id));
-    await track({ type: "checkout_start", path: "/harga", value: plan.price });
+    await track({ type: "checkout_start", path: "/harga", value: pr.amount });
     return { ok: true, paymentUrl: inv.paymentUrl, invoiceNo };
   } catch (e) {
     await db.update(o).set({ status: "failed" }).where(eq(o.id, row.id));
@@ -113,15 +124,15 @@ async function settlePaid(order: Order, paidAt: Date, method: string | null): Pr
   return "paid";
 }
 
-async function createSaweriaOrder(user: User, plan: typeof schema.plans.$inferSelect, invoiceNo: string): Promise<CreateResult> {
+async function createSaweriaOrder(user: User, plan: typeof schema.plans.$inferSelect, invoiceNo: string, pr: Priced): Promise<CreateResult> {
   const cfg = await loadSaweria();
   if (!cfg.username || !workerCfg()) return { error: "Pembayaran belum dikonfigurasi. Hubungi admin." };
   const o = schema.orders;
   const expiresAt = new Date(Date.now() + SAWERIA_TTL_MIN * 60e3);
   const paymentUrl = `${SAWERIA_PATH}${invoiceNo}`;
   // QRIS dibuat browser pembeli di halaman bayar (Saweria menolak IP luar Indonesia), jadi di sini hanya order pending.
-  await db.insert(o).values({ invoiceNo, userId: user.id, planId: plan.id, amount: plan.price, status: "pending", method: "QRIS", paymentUrl, expiresAt });
-  await track({ type: "checkout_start", path: "/harga", value: plan.price });
+  await db.insert(o).values({ invoiceNo, userId: user.id, planId: plan.id, amount: pr.amount, priceKind: pr.kind, listPrice: pr.listPrice, status: "pending", method: "QRIS", paymentUrl, expiresAt });
+  await track({ type: "checkout_start", path: "/harga", value: pr.amount });
   return { ok: true, paymentUrl, invoiceNo };
 }
 

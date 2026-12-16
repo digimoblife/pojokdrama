@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { and, eq, sql } from "drizzle-orm";
 import { quotaStatus, subjectOf } from "@/lib/play";
 import { logoutUser } from "../masuk/actions";
+import { promoFor } from "@/lib/promo";
 
 export const metadata: Metadata = { title: "Profil", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default async function AkunLayout({ children }: { children: React.ReactNo
   const u = await requireUser("/akun");
   const q = await quotaStatus(subjectOf(u, null, ""));
   const p = u.premium;
+  const promo = p.active ? null : await promoFor(u.id);
   const [{ n: unread }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.tickets).where(and(eq(schema.tickets.userId, u.id), eq(schema.tickets.userUnread, true)));
   return (
     <div className="container">
@@ -40,7 +42,7 @@ export default async function AkunLayout({ children }: { children: React.ReactNo
         </div>
         {!p.active && (
           <div className="upsell">
-            <span className="t"><b>Belum berlangganan Premium.</b> Kuota hari ini: {q.used} dari {q.limit}. Premium tanpa batas kuota dan bisa 720p.</span>
+            <span className="t"><b>Belum berlangganan Premium.</b> Kuota hari ini: {q.used} dari {q.limit}. Premium tanpa batas kuota dan bisa 720p.{promo && <> <b>Harga pengguna baru {promo.items.length > 1 ? `mulai Rp ${promo.from.toLocaleString("id-ID")}` : `${promo.name}: Rp ${promo.amount.toLocaleString("id-ID")}`}</b> untuk pembelian pertama.</>}</span>
             <Link className="btn pre" href="/harga">Upgrade</Link>
           </div>
         )}

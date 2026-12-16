@@ -9,6 +9,7 @@ import { quotaStatus, subjectOf } from "@/lib/play";
 import { grantUser, revokeUser, sendUserReset, toggleBan } from "../../../actions";
 import { Flash, first, type SP } from "@/components/admin/Flash";
 import { Select } from "@/components/Select";
+import { isNewBuyer } from "@/lib/orders";
 
 const dt = (x: Date | null) => x ? x.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) : "—";
 const ORDER = { paid: "Lunas", pending: "Menunggu", expired: "Kedaluwarsa", failed: "Gagal", refunded: "Refund" } as const;
@@ -29,6 +30,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
     .from(schema.watchHistory).innerJoin(schema.titles, eq(schema.titles.id, schema.watchHistory.titleId))
     .where(eq(schema.watchHistory.userId, u.id)).orderBy(desc(schema.watchHistory.updatedAt)).limit(10);
   const plans = await db.select().from(schema.plans).orderBy(asc(schema.plans.sort));
+  const newBuyer = await isNewBuyer(u.id);
   const quota = await quotaStatus(subjectOf({ id: u.id, name: u.name, email: u.email, role: u.role, premium: m }, null, ""));
   const st: UserStatus = u.isBanned ? "blokir" : m.active ? (m.lifetime ? "lifetime" : "premium") : members.length ? "berakhir" : "gratis";
 
@@ -106,6 +108,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
       </table></div>
 
       <h2 className="vt">Order</h2>
+      <p className="mu2">{newBuyer ? "Masih pengguna baru: belum pernah membeli, berhak atas harga pengguna baru." : "Sudah pernah membeli: memakai harga normal."}</p>
       <div className="tw" style={{ marginBottom: 18 }}><table>
         <thead><tr><th>Invoice</th><th>Paket</th><th className="num">Nominal</th><th>Status</th><th>Tanggal</th></tr></thead>
         <tbody>

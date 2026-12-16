@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { currentSubject, json } from "@/lib/api";
 import { quotaStatus } from "@/lib/play";
 import { getSettings } from "@/lib/settings";
+import { promoFor } from "@/lib/promo";
 
 /** Status pengguna untuk navigasi dan pemutar. Halaman publik tetap bisa di-cache karena data ini diambil di klien. */
 export async function GET(req: Request) {
@@ -18,6 +19,8 @@ export async function GET(req: Request) {
     [{ n: ticketUnread }] = await db.select({ n: sql<number>`count(*)::int` }).from(tk).where(and(eq(tk.userId, user.id), eq(tk.userUnread, true)));
   }
   const st = await getSettings();
+  // Pengguna premium aktif tidak perlu melihat promo pembelian pertama.
+  const promo = user?.premium.active ? null : await promoFor(user?.id ?? null);
   return json({
     user: user && { name: user.name, email: user.email, premium: user.premium.active, lifetime: user.premium.lifetime, premiumUntil: user.premium.endsAt },
     role: user ? (user.premium.active ? "premium" : "free") : "guest",
@@ -26,5 +29,6 @@ export async function GET(req: Request) {
     freeQuota: st["quota.free_per_day"],
     fav,
     ticketUnread,
+    promo,
   });
 }

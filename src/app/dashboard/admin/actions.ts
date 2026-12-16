@@ -18,8 +18,8 @@ import { POSTER_FILE, posterDir, processTitlePoster, runPosterQueue } from "@/li
 import { checkVideoUrl } from "@/lib/url-check";
 import { sourceRows } from "@/lib/admin-data";
 import { apiKeyPrefix, credOf, getPaymentMode, loadCreds, problemOf, saveCred, setPaymentMode, WEBHOOK_PREFIX, type Mode } from "@/lib/payment-config";
-import { pingKey } from "@/lib/poketo";
-import { validUsername, workerCfg } from "@/lib/saweria";
+import { pingKey, POKETO_MIN_AMOUNT } from "@/lib/poketo";
+import { SAWERIA_MIN_AMOUNT, validUsername, workerCfg } from "@/lib/saweria";
 import { getProvider, loadSaweria, saveSaweriaStreamKey, saveSaweriaUsername, setProvider, type Provider } from "@/lib/saweria-config";
 import { grantMembership, revokeMembership } from "@/lib/membership";
 import { sendResetLink } from "@/lib/reset";
@@ -259,20 +259,28 @@ export async function savePlans(formData: FormData) {
   const admin = await requireAdmin();
   const back = `${ADMIN_PATH}/paket`;
   const plans = await db.select().from(schema.plans);
+  const minAmount = (await getProvider()) === "saweria" ? SAWERIA_MIN_AMOUNT : POKETO_MIN_AMOUNT;
   const changes: string[] = [];
   const next = plans.map((p) => {
     const price = parseInt(str(formData, `price_${p.id}`), 10);
     if (!(price >= 1000 && price <= 100_000_000)) go(back, { err: `Harga ${p.name} harus antara Rp 1.000 dan Rp 100.000.000.` });
+    const nuRaw = str(formData, `nu_${p.id}`);
+    const nu = nuRaw === "" ? null : parseInt(nuRaw, 10);
+    if (nu !== null) {
+      if (!(nu >= 1000 && nu < price)) go(back, { err: `Harga pengguna baru ${p.name} harus di antara Rp 1.000 dan lebih kecil dari harga normal.` });
+      if (nu < minAmount) go(back, { err: `Harga pengguna baru ${p.name} di bawah batas minimal gateway (Rp ${minAmount.toLocaleString("id-ID")}).` });
+    }
     const active = formData.get(`active_${p.id}`) === "on";
     const tag = str(formData, `tag_${p.id}`).slice(0, 24) || null;
-    return { p, price, active, tag };
+    return { p, price, nu, active, tag };
   });
   if (!next.some((x) => x.active)) go(back, { err: "Minimal satu paket harus aktif." });
-  for (const { p, price, active, tag } of next) {
+  for (const { p, price, nu, active, tag } of next) {
     if (price !== p.price) changes.push(`harga ${p.name}: ${p.price} menjadi ${price}`);
+    if (nu !== p.newUserPrice) changes.push(`harga pengguna baru ${p.name}: ${p.newUserPrice ?? "tidak ada"} menjadi ${nu ?? "tidak ada"}`);
     if (active !== p.isActive) changes.push(`${p.name} ${active ? "diaktifkan" : "dinonaktifkan"}`);
-    if (price !== p.price || active !== p.isActive || tag !== p.tag) {
-      await db.update(schema.plans).set({ price, isActive: active, tag }).where(eq(schema.plans.id, p.id));
+    if (price !== p.price || nu !== p.newUserPrice || active !== p.isActive || tag !== p.tag) {
+      await db.update(schema.plans).set({ price, newUserPrice: nu, isActive: active, tag }).where(eq(schema.plans.id, p.id));
     }
   }
   if (changes.length) await audit(admin.id, `Paket: ${changes.join("; ")}`, "plans");

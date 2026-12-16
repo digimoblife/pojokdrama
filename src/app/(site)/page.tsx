@@ -6,6 +6,7 @@ import { tidyOverview } from "@/lib/seo";
 import { Icon } from "@/components/Icon";
 import { Poster, Row } from "@/components/Poster";
 import { ContinueRow, SimilarRow } from "@/components/HomeRows";
+import { PromoStrip } from "@/components/NewUserPromo";
 import { byCategory, featuredSeries, latestTitles, popularThisWeek, titleHref } from "@/lib/titles";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -50,6 +51,7 @@ export default async function Home() {
           <div><Poster t={feat.card} /></div>
         </section>
       )}
+      <PromoStrip />
       <ContinueRow />
       <Row title="Baru Tayang" href="/katalog">{latest.map((t) => <Poster key={t.id} t={t} />)}</Row>
       {pop.length > 0 && <Row title="Sedang Populer Minggu Ini">{pop.map((t, i) => <Poster key={t.id} t={t} rank={i + 1} />)}</Row>}

@@ -127,6 +127,13 @@
       "when": 1797341815367,
       "tag": "0017_catalog_sync_api",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797399815339,
+      "tag": "0018_new_user_price",
+      "breakpoints": true
     }
   ]
 }

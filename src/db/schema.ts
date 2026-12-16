@@ -140,6 +140,8 @@ export const plans = pgTable("plans", {
   durationDays: integer("duration_days"),
   isLifetime: boolean("is_lifetime").notNull().default(false),
   price: integer("price").notNull(),
+  /** Harga untuk pembelian berbayar pertama. Kosong = paket ini tidak punya harga pengguna baru. */
+  newUserPrice: integer("new_user_price"),
   tag: text("tag"),
   sort: integer("sort").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
@@ -151,6 +153,9 @@ export const orders = pgTable("orders", {
   userId: integer("user_id").notNull().references(() => users.id),
   planId: integer("plan_id").notNull().references(() => plans.id),
   amount: integer("amount").notNull(),
+  /** `new_user` bila amount memakai harga pengguna baru; `list_price` = harga normal paket saat order dibuat. */
+  priceKind: text("price_kind").notNull().default("normal"),
+  listPrice: integer("list_price"),
   method: text("method"),
   status: orderStatusEnum("status").notNull().default("pending"),
   gatewayRef: text("gateway_ref"),
