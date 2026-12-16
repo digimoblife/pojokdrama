@@ -243,9 +243,68 @@ describe("API katalog", () => {
     assert.equal(run.status, "rolled_back");
   });
 
-  T("film tidak didukung dan URL bukan mp4 menjadi konflik", async () => {
-    const r = await commit(body(title({ source_slug: "film-x", title: "Film X", categories: ["Film Korea"] })));
-    assert.equal((r.body.conflicts as { code: string }[])[0].code, "FILM_NOT_SUPPORTED");
+  const film = (o: Record<string, unknown> = {}) => ({
+    source_slug: "film-x-2025", title: "Film X", year: 2025, type: "film", synopsis: "Sinopsis film.", categories: ["Film Korea", "Romance"],
+    poster_url: "https://img.test/f.jpg", url_480: u("fx-480"), url_720: u("fx-720"), ...o,
+  });
+
+  T("film: dibuat sebagai draft di mode mapped, terbit otomatis di mode full, update URL, tanpa episode", async () => {
+    const r = await commit(body(film()));
+    assert.equal(((r.body as unknown) as { summary: Record<string, number> }).summary.titles_created, 1);
+    let [t] = await m.db.select().from(m.schema.titles);
+    assert.equal(t.type, "film"); assert.equal(t.category, "Film Korea"); assert.equal(t.status, "draft");
+    assert.equal(t.totalEpisodes, null); assert.equal(t.seriesState, null);
+    const c = await counts();
+    assert.equal(c.episodes, 0); assert.equal(c.media, 2);
+    // Kirim ulang tanpa perubahan: tidak ada yang berubah.
+    const again = await commit(body(film()));
+    assert.equal(((again.body as unknown) as { summary: Record<string, number> }).summary.titles_unchanged, 1);
+    // URL baru memperbarui sumber yang sama.
+    const up = await commit(body(film({ url_480: u("fx-480b") })));
+    assert.equal(((up.body as unknown) as { summary: Record<string, number> }).summary.titles_updated, 1);
+    assert.equal((await counts()).media, 2);
+    // Mode full: film baru yang lolos gate terbit.
+    await m.config.setMode("full");
+    await commit(body(film({ source_slug: "film-y-2024", title: "Film Y", year: 2024 })));
+    [t] = await m.db.select().from(m.schema.titles).where(sql`title = 'Film Y'`);
+    assert.equal(t.status, "published");
+  });
+
+  T("film: satu episode dipakai sebagai sumber; banyak episode ditolak; tanpa URL masuk quarantine", async () => {
+    await m.config.setMode("full");
+    await commit(body(film({ url_480: undefined, url_720: undefined, episodes: [ep("full")] })));
+    assert.equal((await counts()).media, 2);
+    const many = await commit(body(film({ source_slug: "f2", title: "Film Dua", episodes: [ep("1"), ep("2")] })));
+    assert.equal((many.body.conflicts as { code: string }[])[0].code, "VALIDATION_ERROR");
+    await commit(body(film({ source_slug: "f3", title: "Film Tiga", url_480: undefined, url_720: undefined })));
+    const [t] = await m.db.select().from(m.schema.titles).where(sql`title = 'Film Tiga'`);
+    assert.equal(t.status, "draft"); assert.match(t.quarantineReason ?? "", /film tanpa URL/);
+  });
+
+  T("film: kategori dari kata umum + negara, serial berkategori Film dan tipe tertukar ditolak", async () => {
+    await commit(body(film({ source_slug: "m1", title: "Movie Satu", categories: ["Movie", "Drama"], country: "Japan" })));
+    const [t] = await m.db.select().from(m.schema.titles).where(sql`title = 'Movie Satu'`);
+    assert.equal(t.category, "Film Jepang");
+    const bad = await commit(body(title({ source_slug: "s-film", title: "Serial Salah", categories: ["Film Korea"], type: "series" })));
+    assert.equal((bad.body.conflicts as { code: string }[])[0].code, "TYPE_CATEGORY_MISMATCH");
+    // Slug yang sama kini dikirim sebagai serial: tipe tidak cocok dengan judul film yang sudah dipetakan.
+    const mism = await commit(body(title({ source_slug: "m1", title: "Movie Satu", categories: ["Drama Jepang"] })));
+    assert.equal((mism.body.conflicts as { code: string }[])[0].code, "TYPE_MISMATCH");
+  });
+
+  T("variety show dan running man: alias kategori dan label non-angka", async () => {
+    await commit(body(title({
+      source_slug: "vs-1", title: "Variety Hebat", year: 2024, categories: ["Variety", "Reality Show"], total_episodes: null, schedule: null,
+      episodes: [ep("E10 2024-05-04", { position: 10 }), ep("E11 2024-05-11", { position: 11 })],
+    }), title({ source_slug: "rm-1", title: "Running Man Spesial", year: 2024, categories: ["Running Man", "Variety"], total_episodes: null, schedule: null })));
+    const rows = await m.db.select().from(m.schema.titles).orderBy(m.schema.titles.id);
+    assert.deepEqual(rows.map((r) => r.category), ["Variety Show", "Running Man"]);
+    assert.equal(rows[0].type, "series");
+    assert.equal(rows[0].seriesState, "ongoing", "tanpa total, tidak pernah ditebak tamat");
+    assert.equal((await counts()).episodes, 4);
+  });
+
+  T("URL bukan mp4 menjadi konflik", async () => {
     const r2 = await commit(body(title({ episodes: [ep("1"), ep("2", { url_480: "http://v.test/a.m3u8", url_720: "" })] })));
     assert.ok((r2.body.conflicts as { code: string }[]).some((c) => c.code === "INVALID_URL"));
     assert.equal((await counts()).episodes, 1, "episode lain tetap masuk");

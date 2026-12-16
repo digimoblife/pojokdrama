@@ -9,7 +9,7 @@ const { titles, titleExternalIds, episodes } = schema;
 export const titleView = (t: typeof titles.$inferSelect, ext: { source: string; sourceSlug: string }[], available: number) => ({
   id: t.id, source: ext[0]?.source ?? null, source_slug: ext[0]?.sourceSlug ?? null,
   external_ids: ext.map((e) => ({ source: e.source, source_slug: e.sourceSlug })),
-  slug: t.slug, title: t.title, year: t.year, category: t.category,
+  type: t.type, slug: t.slug, title: t.title, year: t.year, category: t.category,
   status: t.seriesState === "complete" ? "completed" : t.seriesState === "ongoing" ? "ongoing" : "unknown",
   publication: t.status, quarantine_reason: t.quarantineReason,
   total_episodes: t.totalEpisodes, available_episodes: available, schedule: t.schedule,
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     const page = Math.max(1, parseInt(u.searchParams.get("page") ?? "1") || 1);
     const per = Math.min(100, Math.max(1, parseInt(u.searchParams.get("per_page") ?? "20") || 20));
     if (!(source && slug) && !search) throw new ApiError("VALIDATION_ERROR", "Isi source dan source_slug, atau search");
-    const avail = sql<number>`(select count(*)::int from ${episodes} e where e.title_id = ${titles.id} and e.status = 'ok')`;
+    const avail = sql<number>`(case when ${titles.type} = 'film' then (select least(count(*), 1)::int from media_sources m where m.title_id = ${titles.id}) else (select count(*)::int from ${episodes} e where e.title_id = ${titles.id} and e.status = 'ok') end)`;
     const base = db.select({ t: titles, available: avail }).from(titles);
     let rows: { t: typeof titles.$inferSelect; available: number }[];
     let total: number;

@@ -33,7 +33,7 @@ export type EpOp =
   | { kind: "unchanged"; label: string };
 
 export type Item = {
-  slug: string; in: TitleIn; link: "mapped" | "auto_exact" | "new" | "blocked";
+  slug: string; kind: "film" | "series"; film: { urls: { q: "480" | "720"; url: string; src?: Src }[] } | null; in: TitleIn; link: "mapped" | "auto_exact" | "new" | "blocked";
   existing: TitleRow | null; title: string; category: Category; tags: string[]; mapping: boolean;
   patch: Record<string, unknown>; patchFields: string[];
   eps: EpOp[]; okAfter: number; state: "ongoing" | "complete" | null; total: number | null;
@@ -52,16 +52,43 @@ export type Summary = {
 const sameDate = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-function pickCategory(cats: string[]): { category: Category; tags: string[]; unknown: boolean } {
+const ALIAS: Record<string, Category> = {
+  "variety": "Variety Show", "variety show": "Variety Show", "reality": "Variety Show", "reality show": "Variety Show",
+  "talk show": "Variety Show", "game show": "Variety Show", "tv show": "Variety Show", "acara tv": "Variety Show", "show": "Variety Show",
+  "runningman": "Running Man",
+};
+const FILM_WORDS = new Set(["film", "movie", "movies", "feature film"]);
+const DRAMA_WORDS = new Set(["drama", "series", "serial", "tv series"]);
+const COUNTRY: Record<string, string> = {
+  korea: "Korea", korean: "Korea", "south korea": "Korea", "korea selatan": "Korea", "k-drama": "Korea", kdrama: "Korea",
+  china: "China", chinese: "China", tiongkok: "China", "c-drama": "China", cdrama: "China", mainland: "China",
+  japan: "Jepang", japanese: "Jepang", jepang: "Jepang", "j-drama": "Jepang", jdrama: "Jepang",
+  thailand: "Thailand", thai: "Thailand", "thai drama": "Thailand",
+};
+
+/** Tentukan jenis (film/serial) dan kategori. Kategori resmi cocok persis; alias umum (Variety, Reality, Movie)
+    dan pasangan kata umum + negara (Movie + Korea = Film Korea) dikenali; selain itu "Lainnya". */
+function resolveCategory(t: TitleIn): { kind: "film" | "series"; category: Category; tags: string[]; unknown: boolean } {
   const cm = categoryMap();
-  const tokens = cleanKategori(cats.join("|")).tokens;
-  const matches = tokens.filter((x) => cm.has(x.toLowerCase()));
-  const category = matches.length ? cm.get(matches[0].toLowerCase())! : ("Lainnya" as Category);
-  const tags = tokens.filter((x) => !cm.has(x.toLowerCase()) && !/^\d{4}$/.test(x));
-  return { category, tags, unknown: !matches.length };
+  const tokens = cleanKategori(t.categories.join("|")).tokens;
+  const low = (x: string) => x.toLowerCase();
+  const direct = tokens.filter((x) => cm.has(low(x)));
+  const alias = tokens.filter((x) => ALIAS[low(x)]);
+  const filmWord = tokens.some((x) => FILM_WORDS.has(low(x)));
+  const dramaWord = tokens.some((x) => DRAMA_WORDS.has(low(x)));
+  const countryTok = tokens.map((x) => COUNTRY[low(x)]).find(Boolean) ?? (t.country ? COUNTRY[low(t.country)] ?? null : null);
+  let category: Category | null = direct.length ? cm.get(low(direct[0]))! : alias.length ? ALIAS[low(alias[0])] : null;
+  const kind: "film" | "series" = t.type ?? ((category?.startsWith("Film ") || (!category && filmWord)) ? "film" : "series");
+  if (!category && countryTok) {
+    if (kind === "film") category = cm.get(`film ${countryTok.toLowerCase()}`) ?? null;
+    else if (dramaWord || !filmWord) category = cm.get(`drama ${countryTok.toLowerCase()}`) ?? null;
+  }
+  const known = new Set<string>([...direct, ...alias].map(low));
+  const tags = tokens.filter((x) => !known.has(low(x)) && !FILM_WORDS.has(low(x)) && !DRAMA_WORDS.has(low(x)) && !COUNTRY[low(x)] && !/^\d{4}$/.test(x));
+  return { kind, category: category ?? ("Lainnya" as Category), tags, unknown: !category };
 }
 
-type Cand = { id: number; title: string; year: number; category: string; slug: string };
+type Cand = { id: number; title: string; year: number; category: string; slug: string; type: string };
 function similar(a: string, b: string): boolean {
   const x = norm(a), y = norm(b);
   if (!x || !y) return false;
@@ -85,7 +112,7 @@ export async function buildPlan(input: SyncIn, mode: Mode): Promise<Plan> {
   const mappedBy = new Map(mapped.map((m) => [m.slug, m.t]));
   const years = [...new Set(input.titles.map((t) => t.year))];
   const pool: Cand[] = years.length
-    ? await db.select({ id: titles.id, title: titles.title, year: titles.year, category: titles.category, slug: titles.slug }).from(titles)
+    ? await db.select({ id: titles.id, title: titles.title, year: titles.year, category: titles.category, slug: titles.slug, type: titles.type }).from(titles)
         .where(sql`${titles.year} between ${Math.min(...years) - 1} and ${Math.max(...years) + 1}`)
     : [];
 
@@ -101,20 +128,22 @@ export async function buildPlan(input: SyncIn, mode: Mode): Promise<Plan> {
 async function planTitle(source: string, t: TitleIn, mode: Mode, mappedRow: TitleRow | null, pool: Cand[], plan: Plan): Promise<Item> {
   const conflict = (c: Omit<Conflict, "source_slug">) => { plan.conflicts.push({ source_slug: t.sourceSlug, ...c }); };
   const title = cleanTitle(t.title, t.year);
-  const { category, tags, unknown } = pickCategory(t.categories);
+  const { kind, category, tags, unknown } = resolveCategory(t);
   const item: Item = {
-    slug: t.sourceSlug, in: t, link: "blocked", existing: null, title, category, tags, mapping: false, patch: {}, patchFields: [],
+    slug: t.sourceSlug, kind, film: null, in: t, link: "blocked", existing: null, title, category, tags, mapping: false, patch: {}, patchFields: [],
     eps: [], okAfter: 0, state: null, total: t.totalEpisodes, publish: false, quarantine: null, gate: [], poster: "none", hasConflict: false,
   };
   const block = (c: Omit<Conflict, "source_slug">) => { conflict(c); item.hasConflict = true; item.link = "blocked"; plan.summary.titles_blocked++; plan.decisions.push({ source_slug: t.sourceSlug, link: "blocked", publish: false, quarantine_reason: c.message, gate_reasons: [c.code] }); return item; };
 
-  if (category.startsWith("Film ")) return block({ code: "FILM_NOT_SUPPORTED", message: `Kategori ${category} (film) belum didukung API v1; hanya serial` });
+  if (kind === "series" && category.startsWith("Film ")) return block({ code: "TYPE_CATEGORY_MISMATCH", message: `Kategori ${category} hanya untuk film; kirim type "film" atau pakai kategori serial` });
+  if (kind === "film" && t.episodes.length > 1) return block({ code: "VALIDATION_ERROR", message: "Film tidak punya episode; kirim url_480/url_720 di level judul, atau satu episode saja" });
 
   // 1) Identitas: pemetaan sumber, lalu kecocokan persis, lalu kandidat mirip.
   let existing = mappedRow;
+  if (existing && existing.type !== kind) return block({ code: "TYPE_MISMATCH", message: `Judul katalog #${existing.id} bertipe ${existing.type}, payload bertipe ${kind}`, candidates: [{ id: existing.id, title: existing.title, year: existing.year, category: existing.category, slug: existing.slug }] });
   if (existing) item.link = "mapped";
   else {
-    const [exact] = await db.select().from(titles).where(and(eq(titles.title, title), eq(titles.year, t.year), eq(titles.category, category))).limit(1);
+    const [exact] = await db.select().from(titles).where(and(eq(titles.title, title), eq(titles.year, t.year), eq(titles.category, category), eq(titles.type, kind))).limit(1);
     if (exact) {
       const [other] = await db.select().from(titleExternalIds).where(and(eq(titleExternalIds.titleId, exact.id), eq(titleExternalIds.source, source))).limit(1);
       if (other && other.sourceSlug !== t.sourceSlug) {
@@ -122,7 +151,7 @@ async function planTitle(source: string, t: TitleIn, mode: Mode, mappedRow: Titl
       }
       existing = exact; item.link = "auto_exact"; item.mapping = true;
     } else {
-      const cands = pool.filter((c) => Math.abs(c.year - t.year) <= 1 && (similar(c.title, title) || (t.originalTitle != null && similar(c.title, t.originalTitle))));
+      const cands = pool.filter((c) => c.type === kind && Math.abs(c.year - t.year) <= 1 && (similar(c.title, title) || (t.originalTitle != null && similar(c.title, t.originalTitle))));
       if (cands.length) {
         return block({ code: "possible_duplicate", message: `Judul mirip dengan ${cands.length} judul di katalog; tautkan lewat pemetaan atau perbaiki datanya`, candidates: cands.slice(0, 5) });
       }
@@ -131,8 +160,34 @@ async function planTitle(source: string, t: TitleIn, mode: Mode, mappedRow: Titl
   }
   item.existing = existing;
 
+  // 2a) Film: satu pasang URL milik judul, tanpa episode.
+  const isFilm = kind === "film";
+  if (isFilm) {
+    const one = t.episodes[0];
+    let f4 = t.url480, f7 = t.url720;
+    if (!f4 && !f7 && one) {
+      if (one.status === "ok") { f4 = one.url480; f7 = one.url720; } else plan.warnings.push(`${t.sourceSlug}: status episode "${one.status}" pada film diabaikan`);
+    }
+    const urlErr = [f4, f7].filter(Boolean).find((u) => !HTTP.test(u) || /\s/.test(u) || !MP4.test(u));
+    if (urlErr) { conflict({ code: "INVALID_URL", message: "URL video harus http(s) dan berkas .mp4" }); item.hasConflict = true; }
+    else {
+      if (!f4) f4 = f7;
+      if (!f7) f7 = f4;
+      const exSrcs = existing ? await db.select().from(mediaSources).where(eq(mediaSources.titleId, existing.id)) : [];
+      const urls: { q: "480" | "720"; url: string; src?: Src }[] = [];
+      if (f4) for (const [q, u] of [["480", f4], ["720", f7]] as const) {
+        const cur = exSrcs.find((m) => m.quality === q);
+        if (!cur || cur.originUrl !== u) { urls.push({ q, url: u, src: cur ? { id: cur.id, url: cur.originUrl } : undefined }); if (existing) item.patchFields.push(`url_${q}`); }
+      }
+      item.film = { urls };
+      item.okAfter = f4 || exSrcs.length ? 1 : 0;
+      if (existing && urls.length) plan.summary.episodes_updated++;
+    }
+    if (t.totalEpisodes != null || t.schedule || t.availableEpisodes != null) plan.warnings.push(`${t.sourceSlug}: total_episodes, available_episodes, dan schedule diabaikan untuk film`);
+  }
+
   // 2) Episode.
-  const exEps = existing ? await db.select().from(episodes).where(eq(episodes.titleId, existing.id)) : [];
+  const exEps = existing && !isFilm ? await db.select().from(episodes).where(eq(episodes.titleId, existing.id)) : [];
   const exSrc = new Map<number, Map<string, Src>>();
   if (exEps.length) {
     const ms = await db.select().from(mediaSources).where(inArray(mediaSources.episodeId, exEps.map((e) => e.id)));
@@ -150,7 +205,7 @@ async function planTitle(source: string, t: TitleIn, mode: Mode, mappedRow: Titl
   const okNumbers = new Set<number>(exEps.filter((e) => e.status === "ok").map((e) => e.number));
   for (const e of exEps) if (e.status === "ok" && END_LABEL.test(e.label ?? "")) okFinal.push({ label: e.label!, number: e.number });
 
-  const sorted = [...t.episodes].sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9));
+  const sorted = isFilm ? [] : [...t.episodes].sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9));
   for (const e of sorted) {
     const ex = byLabel.get(e.label.toLowerCase()) ?? null;
     const bad = (code: string, message: string) => { conflict({ code, episode_label: e.label, message }); item.hasConflict = true; };
@@ -203,15 +258,17 @@ async function planTitle(source: string, t: TitleIn, mode: Mode, mappedRow: Titl
     }
     if (next === "ok") { okNumbers.add(ex.number); if (END_LABEL.test(ex.label ?? e.label) && !okFinal.some((f) => f.number === ex.number)) okFinal.push({ label: e.label, number: ex.number }); }
   }
-  item.okAfter = okNumbers.size;
+  if (!isFilm) item.okAfter = okNumbers.size;
 
   // 3) Total dan status serial: complete hanya dengan bukti; tidak pernah ditebak dari label saja.
-  const total = t.totalEpisodes ?? existing?.totalEpisodes ?? null;
+  const total = isFilm ? null : t.totalEpisodes ?? existing?.totalEpisodes ?? null;
   item.total = total;
-  if (t.availableEpisodes != null && t.availableEpisodes < item.okAfter) plan.warnings.push(`${t.sourceSlug}: available_episodes ${t.availableEpisodes} lebih kecil dari episode tayang ${item.okAfter}; dihitung dari episode ok`);
-  if (total != null) item.state = item.okAfter >= total || okFinal.some((f) => f.number === total) ? "complete" : "ongoing";
+  if (isFilm) item.state = null;
+  else if (t.availableEpisodes != null && t.availableEpisodes < item.okAfter) plan.warnings.push(`${t.sourceSlug}: available_episodes ${t.availableEpisodes} lebih kecil dari episode tayang ${item.okAfter}; dihitung dari episode ok`);
+  if (isFilm) { /* film tidak punya status serial */ }
+  else if (total != null) item.state = item.okAfter >= total || okFinal.some((f) => f.number === total) ? "complete" : "ongoing";
   else item.state = existing?.seriesState ?? (t.status === "ongoing" ? "ongoing" : null);
-  if (t.status === "completed" && item.state !== "complete") plan.warnings.push(`${t.sourceSlug}: status completed diabaikan, bukti tamat belum cukup (${item.okAfter}/${total ?? "?"} episode ok)`);
+  if (!isFilm && t.status === "completed" && item.state !== "complete") plan.warnings.push(`${t.sourceSlug}: status completed diabaikan, bukti tamat belum cukup (${item.okAfter}/${total ?? "?"} episode ok)`);
 
   // 4) Metadata judul.
   const clear = new Set(t.clearFields);
@@ -226,15 +283,15 @@ async function planTitle(source: string, t: TitleIn, mode: Mode, mappedRow: Titl
     if (t.director) set("director", t.director, before.director, "director"); else if (clear.has("director")) set("director", null, before.director, "director");
     if (t.cast.length) set("cast", t.cast, before.cast, "cast"); else if (clear.has("cast")) set("cast", [], before.cast, "cast");
     if (t.releaseDate) set("releaseDate", t.releaseDate, before.releaseDate, "release_date"); else if (clear.has("release_date")) set("releaseDate", null, before.releaseDate, "release_date");
-    if (t.schedule) set("schedule", t.schedule, before.schedule, "schedule"); else if (clear.has("schedule")) set("schedule", null, before.schedule, "schedule");
+    if (!isFilm && t.schedule) set("schedule", t.schedule, before.schedule, "schedule"); else if (!isFilm && clear.has("schedule")) set("schedule", null, before.schedule, "schedule");
     if (poster) {
       if (poster !== before.posterSourceUrl) { set("posterSourceUrl", poster, before.posterSourceUrl, "poster_url"); item.patch.posterCheckedAt = null; item.patch.posterError = null; item.poster = "queued"; }
       else item.poster = "unchanged";
     } else if (clear.has("poster_url")) set("posterSourceUrl", null, before.posterSourceUrl, "poster_url");
     const mergedTags = Array.from(new Set([...before.tags, ...tags]));
     if (mergedTags.length !== before.tags.length) set("tags", mergedTags, before.tags, "tags");
-    if (t.totalEpisodes != null) set("totalEpisodes", t.totalEpisodes, before.totalEpisodes, "total_episodes");
-    if (item.state !== before.seriesState && item.state) set("seriesState", item.state, before.seriesState, "status");
+    if (!isFilm && t.totalEpisodes != null) set("totalEpisodes", t.totalEpisodes, before.totalEpisodes, "total_episodes");
+    if (!isFilm && item.state !== before.seriesState && item.state) set("seriesState", item.state, before.seriesState, "status");
     if (unknown) plan.warnings.push(`${t.sourceSlug}: kategori tidak dikenal, kategori judul tidak diubah`);
     if (item.patchFields.length || item.mapping) {
       plan.summary.titles_updated++;
@@ -254,8 +311,9 @@ async function planTitle(source: string, t: TitleIn, mode: Mode, mappedRow: Titl
   if (!t.synopsis) reasons.push("sinopsis kosong");
   if (!poster) reasons.push("poster kosong");
   const okEps = item.eps.filter((e) => e.kind === "create" && e.status === "ok" && e.u4);
-  if (!okEps.length) reasons.push("tidak ada episode ok dengan URL valid");
-  if (total != null && (total < item.okAfter || total > 1000)) reasons.push(`total episode ${total} tidak masuk akal`);
+  if (isFilm) { if (!item.film?.urls.length) reasons.push("film tanpa URL video valid"); }
+  else if (!okEps.length) reasons.push("tidak ada episode ok dengan URL valid");
+  if (!isFilm && total != null && (total < item.okAfter || total > 1000)) reasons.push(`total episode ${total} tidak masuk akal`);
   if (item.hasConflict) reasons.push("ada konflik data");
   item.gate = reasons;
   item.poster = poster ? "queued" : "none";
@@ -306,7 +364,7 @@ async function applyItem(tx: Tx, source: string, item: Item, undo: Undo[], now: 
   if (item.link === "new") {
     const slug = await uniqueSlug(tx, { title: item.title, year: t.year, category: item.category });
     const [row] = await tx.insert(titles).values({
-      type: "series", category: item.category, slug, title: item.title, year: t.year, director: t.director, cast: t.cast,
+      type: item.kind, category: item.category, slug, title: item.title, year: t.year, director: t.director, cast: t.cast,
       overview: t.synopsis, posterSourceUrl: t.posterUrl, releaseDate: t.releaseDate, tags: item.tags,
       country: COUNTRY_BY_CATEGORY[item.category] ?? null, seriesState: item.state, totalEpisodes: item.total, schedule: t.schedule,
       status: item.publish ? "published" : "draft", publishedAt: item.publish ? now : null, quarantineReason: item.quarantine,
@@ -322,13 +380,23 @@ async function applyItem(tx: Tx, source: string, item: Item, undo: Undo[], now: 
       const [m] = await tx.insert(titleExternalIds).values({ titleId, source, sourceSlug: t.sourceSlug, sourceUrl: t.sourceUrl, linkedBy: "auto_exact" }).returning({ id: titleExternalIds.id });
       undo.push({ op: "mapping_created", id: m.id });
     }
-    const epChanged = item.eps.some((e) => e.kind !== "unchanged");
+    const epChanged = item.eps.some((e) => e.kind !== "unchanged") || !!item.film?.urls.length;
     if (item.patchFields.length || epChanged) {
       const before: Record<string, unknown> = {};
       for (const k of Object.keys(item.patch)) before[k] = (ex as Record<string, unknown>)[k] ?? null;
       before.version = ex.version; before.updatedAt = ex.updatedAt.toISOString();
       await tx.update(titles).set({ ...item.patch, version: sql`${titles.version} + 1`, updatedAt: now }).where(eq(titles.id, titleId));
       undo.push({ op: "title_updated", id: titleId, before });
+    }
+  }
+  for (const u of item.film?.urls ?? []) {
+    if (u.src) {
+      const [b] = await tx.select().from(mediaSources).where(eq(mediaSources.id, u.src.id));
+      await tx.update(mediaSources).set({ originUrl: u.url, checkStatus: null, checkedAt: null }).where(eq(mediaSources.id, u.src.id));
+      undo.push({ op: "source_updated", id: u.src.id, before: { originUrl: b.originUrl, checkStatus: b.checkStatus, checkedAt: b.checkedAt?.toISOString() ?? null } });
+    } else {
+      const [s] = await tx.insert(mediaSources).values({ titleId, quality: u.q, originUrl: u.url }).returning({ id: mediaSources.id });
+      undo.push({ op: "source_created", id: s.id });
     }
   }
   for (const e of item.eps) {

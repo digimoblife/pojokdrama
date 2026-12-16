@@ -17,6 +17,8 @@ export type TitleIn = {
   synopsis: string | null; categories: string[]; director: string | null; cast: string[]; posterUrl: string | null;
   releaseDate: string | null; totalEpisodes: number | null; availableEpisodes: number | null;
   status: "ongoing" | "completed" | "unknown"; schedule: TitleSchedule | null; clearFields: Clearable[]; episodes: EpisodeIn[];
+  /** null = diturunkan dari kategori (Film ...) atau jumlah episode. */
+  type: "film" | "series" | null; country: string | null; url480: string; url720: string;
 };
 export type SyncIn = { source: string; mode: "upsert"; titles: TitleIn[] };
 export type Detail = { path: string; message: string };
@@ -64,6 +66,14 @@ export function validateSync(body: unknown, now = new Date()): { ok: true; value
     };
     const totalEpisodes = intOrNull("total_episodes", 1000);
     const availableEpisodes = intOrNull("available_episodes", 1000);
+    let type: "film" | "series" | null = null;
+    if (raw.type !== undefined && raw.type !== null && raw.type !== "") {
+      const v = str(raw.type).toLowerCase();
+      if (v === "film" || v === "movie") type = "film"; else if (v === "series" || v === "serial") type = "series";
+      else bad(`${p}.type`, 'salah satu dari: "series", "film"');
+    }
+    const country = optStr(raw.country);
+    const url480 = str(raw.url_480), url720 = str(raw.url_720);
     const status = raw.status === undefined || raw.status === null ? "unknown" : raw.status;
     if (status !== "ongoing" && status !== "completed" && status !== "unknown") bad(`${p}.status`, "ongoing, completed, atau unknown");
 
@@ -140,6 +150,7 @@ export function validateSync(body: unknown, now = new Date()): { ok: true; value
       sourceSlug, sourceUrl: optStr(raw.source_url), title, originalTitle: optStr(raw.original_title), year,
       synopsis: optStr(raw.synopsis), categories, director: optStr(raw.director), cast, posterUrl: optStr(raw.poster_url),
       releaseDate, totalEpisodes, availableEpisodes, status: status as TitleIn["status"], schedule, clearFields, episodes,
+      type, country, url480, url720,
     });
   });
   if (d.length) return { ok: false, details: d };
