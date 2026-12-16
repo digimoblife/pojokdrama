@@ -22,6 +22,16 @@ body.adm{padding-bottom:0}
 .as a.ni.on{background:var(--pk);color:var(--ln)}
 .as a.ni .n{margin-left:auto;font-size:11px;font-weight:800;background:var(--db);color:var(--dt);border-radius:10px;padding:1px 7px}
 .as .sp{flex:1}
+.as .ng{margin-top:6px}
+.as .nh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;padding:12px 12px 6px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.as .nh:hover{color:var(--tx)}
+.as .nh:focus-visible{outline:2px solid var(--ln);outline-offset:-2px;border-radius:8px}
+.as .nh span:first-child{flex:1}
+.as .nh.has{color:var(--tx)}
+.as .nh svg.i{width:14px;height:14px;flex:none;transition:transform .15s}
+.as .nh[aria-expanded="false"] svg.i{transform:rotate(-90deg)}
+.as .nh .n{font-size:11px;font-weight:800;background:var(--db);color:var(--dt);border-radius:10px;padding:1px 7px;letter-spacing:0}
+.as .nb{display:flex;flex-direction:column;gap:2px}
 .ab{min-width:0;display:flex;flex-direction:column}
 .at{height:64px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--bd);background:var(--sf);position:sticky;top:0;z-index:20}
 .at .sitesel{margin-left:auto}
