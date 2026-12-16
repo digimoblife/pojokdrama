@@ -5,6 +5,7 @@ import { addDays, aggregateDay, breakdown, series, totals, type Totals } from "@
 import { wibDay } from "@/lib/play";
 import { first, type SP } from "@/components/admin/Flash";
 import { Select } from "@/components/Select";
+import { Kpi } from "@/components/admin/Kpi";
 import { Bars, Funnel, LineChart, VBars, fmtN } from "@/components/admin/Charts";
 
 const PERIODS = { hari: "Hari ini", "7": "7 hari terakhir", "30": "30 hari terakhir", "90": "90 hari terakhir", kustom: "Rentang kustom" } as const;
@@ -34,21 +35,6 @@ function range(sp: Awaited<SP>, today: string): { p: Period; from: string; to: s
     return { p, from, to };
   }
   return { p, from: addDays(today, -(Number(p) - 1)), to: today };
-}
-
-/* min: batas data pembanding. Di bawahnya persentase disembunyikan, karena lonjakan dari angka kecil menyesatkan. */
-function Kpi({ label, now, prev, min, fmt = fmtN }: { label: string; now: number; prev: number; min: number; fmt?: (v: number) => string }) {
-  const few = prev > 0 && prev < min;
-  const d = prev >= min && prev > 0 ? ((now - prev) / prev) * 100 : null;
-  return (
-    <div className="card">
-      <div className="l">{label}</div>
-      <div className="v">{fmt(now)}</div>
-      <div className={`d ${d !== null && d < 0 ? "dn" : "up"}`}>
-        {d === null ? (few ? "Data pembanding masih sedikit" : now ? "Belum ada data pembanding" : " ") : `${d >= 0 ? "+" : ""}${d.toFixed(0)}% dari periode sebelumnya`}
-      </div>
-    </div>
-  );
 }
 
 async function titleNames(rows: [string, number][]): Promise<[string, number][]> {

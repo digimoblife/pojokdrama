@@ -29,6 +29,7 @@ const GROUPS: { id: string; label: string; items: Item[] }[] = [
   ] },
   { id: "sistem", label: "Sistem", items: [
     { href: "/integrasi", label: "Integrasi API", icon: "tools" },
+    { href: "/log", label: "Log aktivitas", icon: "clock" },
     { href: "/pengaturan", label: "Pengaturan", icon: "gear" },
   ] },
 ];
