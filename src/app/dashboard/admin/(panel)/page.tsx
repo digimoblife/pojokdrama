@@ -36,7 +36,7 @@ export default async function Summary({ searchParams }: { searchParams: SP }) {
   const inRange = (col: ReturnType<typeof sql>, a: string, b: string) => sql`${col} >= ${startOf(a)} and ${col} < ${endOf(b)}`;
   const one = async <T extends Record<string, unknown>>(q: ReturnType<typeof sql>) => (await db.execute<T>(q))[0];
 
-  const [cur, prev, trend, signups, subs, orders, perDay, state, recentOrders, recentUsers, cat, problems, mode, lastRun] = await Promise.all([
+  const [cur, prev, trend, signups, subs, orders, perDay, planRows, state, recentOrders, recentUsers, cat, problems, mode, lastRun] = await Promise.all([
     totals(from, to), totals(prevFrom, prevTo),
     series(["visitors"], from, to),
     one<{ cur: number; prev: number }>(sql`select
@@ -57,9 +57,18 @@ export default async function Summary({ searchParams }: { searchParams: SP }) {
     db.execute<{ d: string; kind: string; n: number }>(sql`
       select (created_at at time zone ${WIB})::date::text d, 'signup' kind, count(*)::int n from users
         where role = 'user' and ${inRange(sql`created_at`, from, to)} group by 1
+      `),
+    db.execute<{ name: string; sort: number; active: number; sold: number }>(sql`
+      with cur as (
+        select distinct on (user_id) user_id, order_id from memberships
+        where is_lifetime or ends_at > now() order by user_id, is_lifetime desc, ends_at desc nulls first)
+      select coalesce(p.name, 'Manual / gratis') name, coalesce(p.sort, 9999) sort, count(distinct cur.user_id)::int active,
+        0 sold from cur left join orders o on o.id = cur.order_id left join plans p on p.id = o.plan_id group by 1, 2
       union all
-      select (paid_at at time zone ${WIB})::date::text, 'revenue', coalesce(sum(amount), 0)::int from orders
-        where status = 'paid' and ${inRange(sql`paid_at`, from, to)} group by 1`),
+      select p.name, p.sort, 0, count(*)::int from orders o join plans p on p.id = o.plan_id
+        where o.status = 'paid' and ${inRange(sql`o.paid_at`, from, to)} group by 1, 2
+      union all
+      select name, sort, 0, 0 from plans where is_active`),
     one<{ users: number; active: number; expiring: number }>(sql`select
       (select count(*)::int from users where role = 'user') users,
       count(*) filter (where l or e > now())::int active,
@@ -84,7 +93,13 @@ export default async function Summary({ searchParams }: { searchParams: SP }) {
 
   const g = (t: Totals, k: string) => t[k] ?? 0;
   const by = (kind: string) => days.map((d) => perDay.find((r) => r.d === d && r.kind === kind)?.n ?? 0);
-  const signupDaily = by("signup"), revenueDaily = by("revenue");
+  const signupDaily = by("signup");
+  const planMap = new Map<string, { name: string; sort: number; active: number; sold: number }>();
+  for (const r of planRows) {
+    const x = planMap.get(r.name) ?? { name: r.name, sort: r.sort, active: 0, sold: 0 };
+    x.active += r.active; x.sold += r.sold; planMap.set(r.name, x);
+  }
+  const plans = [...planMap.values()].filter((x) => x.name !== "Manual / gratis" || x.active > 0).sort((a, b) => b.active - a.active || b.sold - a.sold || a.sort - b.sort);
   const sn: Count = { cur: signups.cur, prev: signups.prev };
   const conv = g(cur, "visitors") > 0 ? (orders.n / g(cur, "visitors")) * 100 : 0;
   const attention: { label: string; value: string; href: string; hot: boolean }[] = [
@@ -119,14 +134,25 @@ export default async function Summary({ searchParams }: { searchParams: SP }) {
         <div className="card"><div className="l">Rata-rata per transaksi</div><div className="v">{rp(orders.n ? orders.rev / orders.n : 0)}</div><div className="d up"> </div></div>
       </div>
 
-      {len > 1 && (
-        <div className="g2" style={{ marginTop: 18 }}>
-          <div className="card"><h2>Pengunjung dan pendaftaran</h2>
-            <LineChart days={days} series={[{ name: "Pengunjung", color: "var(--pr)", values: trend.values.visitors }, { name: "Pendaftaran", color: "var(--pf)", values: signupDaily }]} /></div>
-          <div className="card"><h2>Pendapatan harian</h2>
-            <LineChart days={days} series={[{ name: "Pendapatan (Rp)", color: "var(--pr)", values: revenueDaily }]} /></div>
+      <div className="g2" style={{ marginTop: 18 }}>
+        <div className="card"><h2>Pengunjung dan pendaftaran</h2>
+          {len > 1
+            ? <LineChart days={days} series={[{ name: "Pengunjung", color: "var(--pr)", values: trend.values.visitors }, { name: "Pendaftaran", color: "var(--pf)", values: signupDaily }]} />
+            : <p className="mu2">Pilih periode lebih dari satu hari untuk melihat tren.</p>}
         </div>
-      )}
+        <div className="card"><h2>Paket terlaris</h2>
+          <p className="mu" style={{ fontSize: 12, margin: "4px 0 10px" }}>Jumlah pengguna yang saat ini memakai paket tersebut. Angka kecil menunjukkan terjual dalam periode terpilih.</p>
+          <div className="tl">
+            {plans.length === 0 && <div style={{ gridTemplateColumns: "minmax(0,1fr)" }}><p className="mu2">Belum ada paket.</p></div>}
+            {plans.map((x) => (
+              <div key={x.name} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+                <p><b>{x.name}</b>{x.sold > 0 && <span className="mu" style={{ marginLeft: 8, fontSize: 12 }}>{x.sold} terjual</span>}</p>
+                <span style={{ color: "var(--tx)", fontWeight: 800 }}>{fmtN(x.active)} pengguna</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <div className="g2" style={{ marginTop: 18 }}>
         <div className="card">
