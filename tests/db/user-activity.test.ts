@@ -54,4 +54,20 @@ describe("aktivitas halaman pengguna", () => {
     const [{ n }] = await m.db.execute<{ n: number }>(sql`select count(*)::int n from user_page_views`);
     assert.equal(n, 0);
   });
+
+  T("riwayat tonton: ringkasan, per judul dengan titik lanjut, dan sesi terakhir", async () => {
+    await m.db.execute(sql`insert into episodes (title_id, number, label) values (1, 1, null), (1, 2, '2 end')`);
+    await m.db.execute(sql`insert into media_sources (episode_id, quality, origin_url) select id, '720', 'http://v.test/a.mp4' from episodes where number = 1`);
+    await m.db.execute(sql`insert into play_sessions (user_id, title_id, episode_number, quality, watched_seconds, day, started_at) values
+      (${uid}, 1, 1, '720', 300, '2026-12-16', '2026-12-16 10:00+07'), (${uid}, 1, 2, '480', 120, '2026-12-17', '2026-12-17 10:00+07'),
+      (${uid}, 1, 2, '480', 0, '2026-12-17', '2026-12-17 11:00+07'), (${other}, 1, 1, '720', 50, '2026-12-17', '2026-12-17 12:00+07')`);
+    await m.db.execute(sql`insert into watch_history (user_id, title_id, episode_number, position_seconds) values (${uid}, 1, 2, 95)`);
+    const w = await m.act.watchingOf(uid);
+    assert.equal(w.totals.sessions, 2, "sesi 0 detik tidak dihitung");
+    assert.equal(w.totals.seconds, 420);
+    assert.equal(w.titles.length, 1);
+    assert.deepEqual([w.titles[0].sessions, w.titles[0].episodes, w.titles[0].resumeEp, w.titles[0].resumePos], [2, 2, 2, 95]);
+    assert.deepEqual(w.recent.map((r) => r.episode), ["2 end", "1"], "label episode dipakai bila ada");
+    assert.equal((await m.act.watchingOf(other)).totals.sessions, 1);
+  });
 });

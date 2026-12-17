@@ -60,3 +60,35 @@ export async function activityOf(userId: number, days: number): Promise<Activity
     recent: recent.map((r) => ({ at: new Date(r.at), label: r.episode ? `${r.label} · Eps ${r.episode}` : r.label, path: r.path, seconds: r.seconds })),
   };
 }
+
+export type Watching = {
+  totals: { sessions: number; seconds: number; titles: number; days: number };
+  titles: { id: number; title: string; type: "film" | "series"; category: string; sessions: number; seconds: number; episodes: number; last: Date; resumeEp: number | null; resumePos: number | null }[];
+  recent: { at: Date; title: string; type: "film" | "series"; episode: string | null; quality: string; seconds: number }[];
+};
+
+/** Riwayat tonton lengkap satu pengguna dari sesi pemutaran (hanya sesi yang benar-benar menonton). */
+export async function watchingOf(userId: number): Promise<Watching> {
+  const [totals] = await db.execute<{ sessions: number; seconds: number; titles: number; days: number }>(sql`
+    select count(*)::int sessions, coalesce(sum(watched_seconds), 0)::int seconds, count(distinct title_id)::int titles,
+      count(distinct (started_at at time zone ${WIB})::date)::int days
+    from play_sessions where user_id = ${userId} and watched_seconds > 0`);
+  const titles = await db.execute<{ id: number; title: string; type: "film" | "series"; category: string; sessions: number; seconds: number; episodes: number; last: Date; resume_ep: number | null; resume_pos: number | null }>(sql`
+    select t.id, t.title, t.type, t.category, count(*)::int sessions, sum(ps.watched_seconds)::int seconds,
+      count(distinct ps.episode_number)::int episodes, max(ps.started_at) last, h.episode_number resume_ep, h.position_seconds resume_pos
+    from play_sessions ps join titles t on t.id = ps.title_id
+    left join watch_history h on h.user_id = ps.user_id and h.title_id = ps.title_id
+    where ps.user_id = ${userId} and ps.watched_seconds > 0
+    group by t.id, t.title, t.type, t.category, h.episode_number, h.position_seconds order by max(ps.started_at) desc limit 25`);
+  const recent = await db.execute<{ at: Date; title: string; type: "film" | "series"; ep: string | null; quality: string; seconds: number }>(sql`
+    select ps.started_at at, t.title, t.type, coalesce(e.label, ps.episode_number::text) ep, ps.quality::text quality,
+      ps.watched_seconds seconds
+    from play_sessions ps join titles t on t.id = ps.title_id
+    left join episodes e on e.title_id = ps.title_id and e.number = ps.episode_number
+    where ps.user_id = ${userId} and ps.watched_seconds > 0 order by ps.started_at desc limit 50`);
+  return {
+    totals: totals ?? { sessions: 0, seconds: 0, titles: 0, days: 0 },
+    titles: titles.map((x) => ({ id: x.id, title: x.title, type: x.type, category: x.category, sessions: x.sessions, seconds: x.seconds, episodes: x.episodes, last: new Date(x.last), resumeEp: x.resume_ep, resumePos: x.resume_pos })),
+    recent: recent.map((r) => ({ at: new Date(r.at), title: r.title, type: r.type, episode: r.type === "film" ? null : r.ep, quality: r.quality, seconds: r.seconds })),
+  };
+}

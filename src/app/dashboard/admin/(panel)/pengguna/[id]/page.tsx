@@ -10,7 +10,7 @@ import { grantUser, revokeUser, sendUserReset, toggleBan } from "../../../action
 import { Flash, first, type SP } from "@/components/admin/Flash";
 import { Select } from "@/components/Select";
 import { isNewBuyer } from "@/lib/orders";
-import { activityOf } from "@/lib/user-activity";
+import { activityOf, watchingOf } from "@/lib/user-activity";
 import { Bars, VBars, fmtN } from "@/components/admin/Charts";
 
 const dt = (x: Date | null) => x ? x.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) : "—";
@@ -29,9 +29,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const members = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, u.id)).orderBy(desc(schema.memberships.id)).limit(50);
   const orders = await db.select({ o: schema.orders, plan: schema.plans.name }).from(schema.orders)
     .innerJoin(schema.plans, eq(schema.plans.id, schema.orders.planId)).where(eq(schema.orders.userId, u.id)).orderBy(desc(schema.orders.createdAt)).limit(50);
-  const history = await db.select({ h: schema.watchHistory, title: schema.titles.title, type: schema.titles.type })
-    .from(schema.watchHistory).innerJoin(schema.titles, eq(schema.titles.id, schema.watchHistory.titleId))
-    .where(eq(schema.watchHistory.userId, u.id)).orderBy(desc(schema.watchHistory.updatedAt)).limit(10);
+  const watching = await watchingOf(u.id);
   const plans = await db.select().from(schema.plans).orderBy(asc(schema.plans.sort));
   const newBuyer = await isNewBuyer(u.id);
   const quota = await quotaStatus(subjectOf({ id: u.id, name: u.name, email: u.email, role: u.role, premium: m }, null, ""));
@@ -124,17 +122,44 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
         </tbody>
       </table></div>
 
-      <h2 className="vt">Riwayat tonton (10 terakhir)</h2>
-      <div className="tw"><table>
-        <thead><tr><th>Judul</th><th>Bagian</th><th>Posisi</th><th>Waktu</th></tr></thead>
-        <tbody>
-          {history.length === 0 && <tr><td colSpan={4} className="mu2">Belum menonton.</td></tr>}
-          {history.map(({ h, title, type }) => (
-            <tr key={h.titleId}><td>{title}</td><td>{type === "film" ? "Film" : `Episode ${h.episodeNumber}`}</td>
-              <td>{Math.floor(h.positionSeconds / 60)}:{String(h.positionSeconds % 60).padStart(2, "0")}</td><td>{dt(h.updatedAt)}</td></tr>
-          ))}
-        </tbody>
-      </table></div>
+      <h2 className="vt">Riwayat tonton</h2>
+      <p className="mu2" style={{ marginBottom: 12 }}>Dari sesi pemutaran video (sesi yang benar-benar menonton), sejak akun dibuat. Posisi terakhir adalah titik lanjut menonton saat ini.</p>
+      {watching.totals.sessions === 0 ? <p className="mu2" style={{ marginBottom: 18 }}>Belum menonton.</p> : (
+        <>
+          <div className="kp" style={{ marginBottom: 16 }}>
+            <div className="card"><div className="l">Sesi tonton</div><div className="v">{fmtN(watching.totals.sessions)}</div><div className="d up">{watching.totals.days} hari berbeda</div></div>
+            <div className="card"><div className="l">Total waktu tonton</div><div className="v">{dur(watching.totals.seconds)}</div><div className="d up"> </div></div>
+            <div className="card"><div className="l">Judul berbeda</div><div className="v">{watching.totals.titles}</div><div className="d up"> </div></div>
+            <div className="card"><div className="l">Rata-rata per sesi</div><div className="v">{dur(Math.round(watching.totals.seconds / watching.totals.sessions))}</div><div className="d up"> </div></div>
+          </div>
+          <h3 className="vt">Judul yang ditonton</h3>
+          <div className="tw" style={{ marginBottom: 18 }}><table>
+            <thead><tr><th>Judul</th><th className="num">Sesi</th><th className="num">Episode</th><th className="num">Total waktu</th><th>Posisi terakhir</th><th>Terakhir ditonton</th></tr></thead>
+            <tbody>{watching.titles.map((x) => (
+              <tr key={x.id}>
+                <td><Link href={`${ADMIN_PATH}/katalog/${x.id}`}>{x.title}</Link><div className="mu2">{x.category} · {x.type === "film" ? "Film" : "Serial"}</div></td>
+                <td className="num">{x.sessions}</td>
+                <td className="num">{x.type === "film" ? "—" : x.episodes}</td>
+                <td className="num">{dur(x.seconds)}</td>
+                <td>{x.resumePos == null ? "—" : `${x.type === "film" ? "" : `Eps ${x.resumeEp} · `}${Math.floor(x.resumePos / 60)}:${String(x.resumePos % 60).padStart(2, "0")}`}</td>
+                <td>{dt(x.last)}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+          <h3 className="vt">Sesi tonton terakhir (50)</h3>
+          <div className="tw" style={{ marginBottom: 18 }}><table>
+            <thead><tr><th>Mulai</th><th>Judul</th><th>Bagian</th><th>Kualitas</th><th className="num">Lama ditonton</th></tr></thead>
+            <tbody>{watching.recent.map((r, i) => (
+              <tr key={i}>
+                <td style={{ whiteSpace: "nowrap" }}>{dt(r.at)}</td><td>{r.title}</td>
+                <td>{r.type === "film" ? "Film" : `Episode ${r.episode}`}</td>
+                <td>{r.quality}p</td>
+                <td className="num">{dur(r.seconds)}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </>
+      )}
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", margin: "28px 0 4px" }}>
         <h2 className="vt" style={{ margin: 0 }}>Aktivitas halaman</h2>
