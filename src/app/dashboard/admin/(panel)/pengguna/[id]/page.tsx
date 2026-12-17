@@ -165,11 +165,13 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
               <tr key={p.key}><td>{p.label}</td><td className="num">{p.views}</td><td className="num">{dur(p.seconds)}</td><td className="num">{dur(Math.round(p.seconds / p.views))}</td></tr>
             ))}</tbody>
           </table></div>
-          <h3 className="vt">Jejak terakhir (40)</h3>
+          <h3 className="vt">Riwayat halaman (40 terakhir)</h3>
+          <p className="mu2" style={{ marginBottom: 8 }}>Dari yang terbaru. Jeda = selang waktu sejak halaman sebelumnya dibuka.</p>
           <div className="tw"><table>
-            <thead><tr><th>Waktu</th><th>Halaman</th><th className="num">Lama</th></tr></thead>
+            <thead><tr><th>Waktu</th><th>Halaman</th><th className="num">Lama dilihat</th><th className="num">Jeda</th></tr></thead>
             <tbody>{act.recent.map((r, i) => (
-              <tr key={i}><td style={{ whiteSpace: "nowrap" }}>{dt(r.at)}</td><td>{r.label}{r.label !== r.path && <div className="mu2">{r.path}</div>}</td><td className="num">{r.seconds ? dur(r.seconds) : "—"}</td></tr>
+              <tr key={i}><td style={{ whiteSpace: "nowrap" }}>{dt(r.at)}</td><td>{r.label}{r.label !== r.path && <div className="mu2">{r.path}</div>}</td><td className="num">{r.seconds ? dur(r.seconds) : "—"}</td>
+                <td className="num">{act.recent[i + 1] ? `+${dur(Math.max(0, Math.round((r.at.getTime() - act.recent[i + 1].at.getTime()) / 1000)))}` : "—"}</td></tr>
             ))}</tbody>
           </table></div>
         </>
