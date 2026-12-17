@@ -134,6 +134,13 @@
       "when": 1797399815339,
       "tag": "0018_new_user_price",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797475184704,
+      "tag": "0019_user_page_views",
+      "breakpoints": true
     }
   ]
 }

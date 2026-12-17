@@ -161,6 +161,7 @@ export async function runAggregation(): Promise<void> {
   if (from > yesterday) from = yesterday;
   for (let d = from; d <= today; d = addDays(d, 1)) await aggregateDay(d);
   await db.insert(s).values({ key: AGG_KEY, value: yesterday }).onConflictDoUpdate({ target: s.key, set: { value: yesterday } });
+  await db.execute(sql`delete from user_page_views where started_at < now() - make_interval(days => ${RETENTION_DAYS})`);
   await db.execute(sql`delete from analytics_events where at < now() - make_interval(days => ${RETENTION_DAYS})`);
 }
 

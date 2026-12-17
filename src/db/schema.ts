@@ -321,6 +321,21 @@ export const analyticsDaily = pgTable("analytics_daily", {
   value: bigint("value", { mode: "number" }).notNull(),
 }, (t) => [uniqueIndex("analytics_daily_uq").on(t.day, t.metric, t.dimension)]);
 
+/** Aktivitas halaman per pengguna yang login (hanya akun, bukan tamu). Dihapus setelah 90 hari atau saat akun dihapus. */
+export const userPageViews = pgTable("user_page_views", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  /** Id acak dari browser per tayangan halaman; dipakai agar lama buka bisa diperbarui. */
+  viewId: text("view_id").notNull(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  path: text("path").notNull(),
+  titleId: integer("title_id").references(() => titles.id, { onDelete: "set null" }),
+  episode: integer("episode"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Detik halaman terlihat di layar (tab aktif), dibatasi 30 menit. */
+  seconds: integer("seconds").notNull().default(0),
+  device: text("device"),
+}, (t) => [uniqueIndex("user_page_views_view_uq").on(t.viewId), index("user_page_views_user_idx").on(t.userId, t.startedAt)]);
+
 /** Tiket laporan masalah video. Hanya akun yang login yang bisa membuat; percakapan tidak real time. */
 export const tickets = pgTable("tickets", {
   id: serial("id").primaryKey(),

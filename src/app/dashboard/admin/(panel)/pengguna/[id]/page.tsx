@@ -10,8 +10,11 @@ import { grantUser, revokeUser, sendUserReset, toggleBan } from "../../../action
 import { Flash, first, type SP } from "@/components/admin/Flash";
 import { Select } from "@/components/Select";
 import { isNewBuyer } from "@/lib/orders";
+import { activityOf } from "@/lib/user-activity";
+import { Bars, VBars, fmtN } from "@/components/admin/Charts";
 
 const dt = (x: Date | null) => x ? x.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) : "—";
+const dur = (s: number) => (s < 60 ? `${s} dtk` : s < 3600 ? `${Math.floor(s / 60)} mnt${s % 60 ? ` ${s % 60} dtk` : ""}` : `${Math.floor(s / 3600)} j ${Math.floor((s % 3600) / 60)} mnt`);
 const ORDER = { paid: "Lunas", pending: "Menunggu", expired: "Kedaluwarsa", failed: "Gagal", refunded: "Refund" } as const;
 
 export default async function UserDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -32,6 +35,8 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const plans = await db.select().from(schema.plans).orderBy(asc(schema.plans.sort));
   const newBuyer = await isNewBuyer(u.id);
   const quota = await quotaStatus(subjectOf({ id: u.id, name: u.name, email: u.email, role: u.role, premium: m }, null, ""));
+  const akt = [7, 30, 90].includes(parseInt(first(sp.akt), 10)) ? parseInt(first(sp.akt), 10) : 30;
+  const act = await activityOf(u.id, akt);
   const st: UserStatus = u.isBanned ? "blokir" : m.active ? (m.lifetime ? "lifetime" : "premium") : members.length ? "berakhir" : "gratis";
 
   return (
@@ -130,6 +135,45 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           ))}
         </tbody>
       </table></div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", margin: "28px 0 4px" }}>
+        <h2 className="vt" style={{ margin: 0 }}>Aktivitas halaman</h2>
+        <form method="get" className="tools">
+          <Select name="akt" ariaLabel="Periode aktivitas" defaultValue={String(akt)} options={[{ value: "7", label: "7 hari" }, { value: "30", label: "30 hari" }, { value: "90", label: "90 hari" }]} />
+          <button className="btn gh" type="submit">Terapkan</button>
+        </form>
+      </div>
+      <p className="mu2" style={{ marginBottom: 14 }}>Halaman yang dibuka saat pengguna ini login, dan berapa lama halaman terlihat di layar (tab aktif). Disimpan 90 hari. Pencatatan dimulai sejak fitur ini aktif, dan tamu tidak dicatat.</p>
+      {act.totals.views === 0 ? <p className="mu2">Belum ada aktivitas tercatat pada periode ini.</p> : (
+        <>
+          <div className="kp" style={{ marginBottom: 16 }}>
+            <div className="card"><div className="l">Halaman dibuka</div><div className="v">{fmtN(act.totals.views)}</div><div className="d up"> </div></div>
+            <div className="card"><div className="l">Total waktu</div><div className="v">{dur(act.totals.seconds)}</div><div className="d up"> </div></div>
+            <div className="card"><div className="l">Rata-rata per halaman</div><div className="v">{dur(Math.round(act.totals.seconds / act.totals.views))}</div><div className="d up"> </div></div>
+            <div className="card"><div className="l">Hari aktif</div><div className="v">{act.totals.days}</div><div className="d up">dari {akt} hari</div></div>
+          </div>
+          <div className="g2" style={{ marginBottom: 16 }}>
+            <div className="card"><h2>Jam aktif (WIB)</h2><p className="mu" style={{ fontSize: 12, margin: "4px 0 8px" }}>Jumlah halaman dibuka per jam.</p>
+              <VBars values={act.hours} labels={act.hours.map((_, h) => String(h))} label="Halaman dibuka per jam" /></div>
+            <div className="card"><h2>Kategori paling lama</h2><p className="mu" style={{ fontSize: 12, margin: "4px 0 10px" }}>Menurut total waktu di halaman judul.</p>
+              <Bars items={act.categories} fmt={dur} empty="Belum membuka halaman judul." /></div>
+          </div>
+          <h3 className="vt">Halaman paling lama dibuka</h3>
+          <div className="tw" style={{ marginBottom: 18 }}><table>
+            <thead><tr><th>Halaman</th><th className="num">Dibuka</th><th className="num">Total waktu</th><th className="num">Rata-rata</th></tr></thead>
+            <tbody>{act.pages.map((p) => (
+              <tr key={p.key}><td>{p.label}</td><td className="num">{p.views}</td><td className="num">{dur(p.seconds)}</td><td className="num">{dur(Math.round(p.seconds / p.views))}</td></tr>
+            ))}</tbody>
+          </table></div>
+          <h3 className="vt">Jejak terakhir (40)</h3>
+          <div className="tw"><table>
+            <thead><tr><th>Waktu</th><th>Halaman</th><th className="num">Lama</th></tr></thead>
+            <tbody>{act.recent.map((r, i) => (
+              <tr key={i}><td style={{ whiteSpace: "nowrap" }}>{dt(r.at)}</td><td>{r.label}{r.label !== r.path && <div className="mu2">{r.path}</div>}</td><td className="num">{r.seconds ? dur(r.seconds) : "—"}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </>
+      )}
     </>
   );
 }
