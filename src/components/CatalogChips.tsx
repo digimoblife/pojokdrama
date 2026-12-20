@@ -1,16 +1,12 @@
 import Link from "next/link";
+import { catalogHref, type CatalogSel } from "@/lib/category-url";
 
-export type Sel = { kategori?: string; q?: string; tipe?: string; status?: string; tahun?: string; genre?: string };
+export type Sel = CatalogSel;
 
 /** Chip filter cepat (tautan biasa, jadi tetap jalan tanpa JavaScript). Klik chip aktif untuk melepasnya. */
 export function CatalogChips({ sel, years, genres }: { sel: Sel; years: number[]; genres: string[] }) {
-  const href = (patch: Partial<Sel>) => {
-    const p = new URLSearchParams();
-    const next = { ...sel, ...patch };
-    for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
-    const s = p.toString();
-    return s ? `/katalog?${s}` : "/katalog";
-  };
+  // Kategori yang punya path bersih tetap di path itu (/drama-korea?status=ongoing), lib/category-url.
+  const href = (patch: Partial<Sel>) => catalogHref({ ...sel, ...patch });
   const chip = (key: keyof Sel, value: string, label: string) => {
     const on = sel[key] === value;
     return <Link key={`${key}:${value}`} className={`fchip${on ? " on" : ""}`} href={href({ [key]: on ? undefined : value })} aria-pressed={on} scroll={false}>{label}</Link>;

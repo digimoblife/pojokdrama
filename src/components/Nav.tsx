@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { SearchBox } from "./SearchBox";
 import { CATEGORIES } from "@/db/schema";
 import { refreshMe, useMe } from "@/lib/me-client";
+import { categoryHref } from "@/lib/category-url";
 
 type Counts = Record<string, number>;
 
@@ -115,7 +116,7 @@ export function Nav({ counts }: { counts: Counts }) {
           <div className="mega" role="menu" aria-label="Kategori">
             <div className="container"><div className="mg">
               {CATEGORIES.map((c) => (
-                <Link key={c} className="mi" role="menuitem" href={`/katalog?kategori=${encodeURIComponent(c)}`}>
+                <Link key={c} className="mi" role="menuitem" href={categoryHref(c)}>
                   <span>{c}</span><small>{(counts[c] ?? 0).toLocaleString("id-ID")}</small>
                 </Link>
               ))}

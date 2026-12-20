@@ -42,6 +42,17 @@ export async function proxy(req: NextRequest, event: NextFetchEvent) {
       : !!countryHub(h[1], h[2]);
     if (!ok) return NextResponse.rewrite(internalUrl(NOT_FOUND_PATH, req));
   }
+  // Kategori lama /katalog?kategori=Drama%20Korea&... → /drama-korea?... (301, filter lain ikut). Tanpa database.
+  if (req.nextUrl.pathname === "/katalog" && req.nextUrl.searchParams.has("kategori") && (req.method === "GET" || req.method === "HEAD")) {
+    const { catalogHref, categorySlug } = await import("@/lib/category-url");
+    const sp = req.nextUrl.searchParams;
+    if (categorySlug(sp.get("kategori") ?? undefined)) {
+      const v = (k: string) => sp.get(k) || undefined;
+      const page = /^\d{1,4}$/.test(sp.get("page") ?? "") ? Number(sp.get("page")) : 1;
+      const to = catalogHref({ kategori: v("kategori"), q: v("q"), tipe: v("tipe"), status: v("status"), tahun: v("tahun"), genre: v("genre") }, page);
+      return NextResponse.redirect(new URL(to, SITE_URL), 301);
+    }
+  }
   if (req.method === "GET") {
     const bot = botName(req.headers.get("user-agent") ?? "");
     if (bot) event.waitUntil(import("@/lib/analytics").then((m) => m.trackBot(bot, req.nextUrl.pathname)).catch(() => {}));

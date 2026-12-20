@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { HubPage } from "@/components/HubPage";
 import { COUNTRY_HUBS, HUB_MIN, type CountryHub, countryHub, countryHubCopy, countryHubHref, genreBySlug, hubLinks, pageOf, pagedHref } from "@/lib/hubs";
 import { hubCounts, listTitles } from "@/lib/titles";
+import { categoryHref } from "@/lib/category-url";
 
 /* Isi bersama route /drama-korea/[genre] dan /drama-china/[genre] (hub genre per negara di COUNTRY_HUBS). */
 
@@ -17,7 +18,7 @@ async function load(base: CountryHub["base"], slug: string, rawPage?: string) {
 }
 
 export function countryHubRoute(base: CountryHub["base"]) {
-  const catHref = (h: CountryHub) => `/katalog?kategori=${encodeURIComponent(h.category)}`;
+  const catHref = (h: CountryHub) => categoryHref(h.category);
 
   // Hanya slug di COUNTRY_HUBS; slug lain 404 sungguhan dari router (route memasang dynamicParams = false).
   const generateStaticParams = () => COUNTRY_HUBS.filter((h) => h.base === base).map((h) => ({ genre: h.slug }));

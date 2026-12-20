@@ -13,6 +13,7 @@ import { SITE_NAME, SITE_URL } from "@/lib/config";
 import { tidyOverview } from "@/lib/seo";
 import { genresOfTags } from "@/lib/hubs";
 import { scheduleText } from "@/lib/schedule";
+import { categoryHref } from "@/lib/category-url";
 import { aboutParagraphs, genreList, infoRows, personName, type AboutInput } from "@/lib/title-about";
 
 export async function TitlePage({ type, slug, ep, play = false }: { type: "film" | "series"; slug: string; ep?: string; play?: boolean }) {
@@ -58,7 +59,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Beranda", item: SITE_URL },
-      { "@type": "ListItem", position: 2, name: t.category, item: `${SITE_URL}/katalog?kategori=${encodeURIComponent(t.category)}` },
+      { "@type": "ListItem", position: 2, name: t.category, item: `${SITE_URL}${categoryHref(t.category)}` },
       { "@type": "ListItem", position: 3, name: t.title, item: url },
     ],
   };
@@ -68,7 +69,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
       <JsonLd data={work} />
       <JsonLd data={crumbs} />
       <div className="crumbs">
-        <Link href="/">Beranda</Link> / <Link href={`/katalog?kategori=${encodeURIComponent(t.category)}`}>{t.category}</Link> / {t.title}
+        <Link href="/">Beranda</Link> / <Link href={categoryHref(t.category)}>{t.category}</Link> / {t.title}
       </div>
       <div className="dgrid">
         <div>
@@ -77,7 +78,7 @@ export async function TitlePage({ type, slug, ep, play = false }: { type: "film"
           <div className="info">
             <h1>Nonton {t.title} ({t.year}) Sub Indo</h1>
             <div className="meta">
-              <Link className="badge b-neu" href={`/katalog?kategori=${encodeURIComponent(t.category)}`}>{t.category}</Link>
+              <Link className="badge b-neu" href={categoryHref(t.category)}>{t.category}</Link>
               {type === "series" && t.seriesState && <Link className={`badge ${t.seriesState === "ongoing" ? "b-ok" : "b-neu"}`} href={t.seriesState === "ongoing" ? "/ongoing" : "/tamat"}>{t.seriesState === "ongoing" ? "Ongoing" : "Tamat"}</Link>}
               <Link className="badge b-neu" href={`/tahun/${t.year}`}>{t.year}</Link>
               {t.releaseDate && <span className="badge b-neu">Rilis {new Date(`${t.releaseDate}T00:00:00+07:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}</span>}

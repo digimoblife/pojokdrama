@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Poster, Row } from "@/components/Poster";
 import { ContinueRow, SimilarRow } from "@/components/HomeRows";
 import { PromoStrip } from "@/components/NewUserPromo";
+import { categoryHref } from "@/lib/category-url";
 import { byCategory, featuredSeries, latestTitles, popularThisWeek, titleHref } from "@/lib/titles";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -24,7 +25,7 @@ const site = {
 
 export default async function Home() {
   const [feat, latest, pop, kor, chn, vs, rm, fk] = await Promise.all([
-    featuredSeries(), latestTitles(14), popularThisWeek(14), byCategory("Drama Korea"), byCategory("Drama China"),
+    featuredSeries(), latestTitles(15), popularThisWeek(14), byCategory("Drama Korea"), byCategory("Drama China"),
     byCategory("Variety Show"), byCategory("Running Man"), byCategory("Film Korea"),
   ]);
   return (
@@ -53,14 +54,14 @@ export default async function Home() {
       )}
       <PromoStrip />
       <ContinueRow />
-      <Row title="Baru Tayang" href="/katalog">{latest.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Baru Tayang" href="/katalog">{latest.filter((t) => t.id !== feat?.card.id).slice(0, 14).map((t) => <Poster key={t.id} t={t} />)}</Row>
       {pop.length > 0 && <Row title="Sedang Populer Minggu Ini">{pop.map((t, i) => <Poster key={t.id} t={t} rank={i + 1} />)}</Row>}
       <SimilarRow />
-      <Row title="Drama Korea" href="/katalog?kategori=Drama%20Korea">{kor.map((t) => <Poster key={t.id} t={t} />)}</Row>
-      <Row title="Drama China" href="/katalog?kategori=Drama%20China">{chn.map((t) => <Poster key={t.id} t={t} />)}</Row>
-      <Row title="Variety Show" href="/katalog?kategori=Variety%20Show">{vs.map((t) => <Poster key={t.id} t={t} />)}</Row>
-      <Row title="Running Man" href="/katalog?kategori=Running%20Man">{rm.map((t) => <Poster key={t.id} t={t} />)}</Row>
-      <Row title="Film Korea" href="/katalog?kategori=Film%20Korea">{fk.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Drama Korea" href={categoryHref("Drama Korea")}>{kor.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Drama China" href={categoryHref("Drama China")}>{chn.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Variety Show" href={categoryHref("Variety Show")}>{vs.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Running Man" href={categoryHref("Running Man")}>{rm.map((t) => <Poster key={t.id} t={t} />)}</Row>
+      <Row title="Film Korea" href={categoryHref("Film Korea")}>{fk.map((t) => <Poster key={t.id} t={t} />)}</Row>
     </div>
   );
 }
