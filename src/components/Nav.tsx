@@ -64,6 +64,9 @@ export function Nav({ counts }: { counts: Counts }) {
     return () => document.removeEventListener("keydown", k);
   }, []);
 
+  // Dipakai tombol Masuk di header dan bottom-nav: tujuan sama, teks sama (audit identical-links-same-purpose).
+  const loginHref = path.startsWith("/masuk") || path.startsWith("/_") ? "/masuk" : `/masuk?next=${encodeURIComponent(path)}`;
+
   const goSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
@@ -96,7 +99,7 @@ export function Nav({ counts }: { counts: Counts }) {
                 <Link className="avatar" href="/akun" aria-label="Profil">{me.user.name.charAt(0).toUpperCase()}</Link>
               </>
             ) : (
-              <Link className="btn pri" href={path.startsWith("/masuk") || path.startsWith("/_") ? "/masuk" : `/masuk?next=${encodeURIComponent(path)}`}>Masuk</Link>
+              <Link className="btn pri" href={loginHref}>Masuk</Link>
             )}
             <Link className="iconbtn premm" href="/harga" aria-label="Premium"><Icon name="crown" /></Link>
             <button className="iconbtn" onClick={toggleTheme} aria-label="Ganti tema">
@@ -143,7 +146,7 @@ export function Nav({ counts }: { counts: Counts }) {
         <Link href={me?.user ? "/akun/favorit" : "/masuk?next=%2Fakun%2Ffavorit"} className={path.startsWith("/akun/favorit") ? "on" : ""}><Icon name="heart" />Favorit</Link>
         {me?.user
           ? <Link href="/akun" className={path.startsWith("/akun") && !path.startsWith("/akun/favorit") ? "on" : ""}><Icon name="user" />Akun{(me.ticketUnread ?? 0) > 0 && <span className="dotn" aria-label="Ada balasan tiket" />}</Link>
-          : <Link href="/masuk" className={path === "/masuk" ? "on" : ""}><Icon name="user" />Masuk</Link>}
+          : <Link href={loginHref} className={path === "/masuk" ? "on" : ""}><Icon name="user" />Masuk</Link>}
       </nav>
     </>
   );

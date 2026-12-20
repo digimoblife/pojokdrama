@@ -48,7 +48,7 @@ export default async function Home() {
               <Link className="btn gh lg" href={titleHref(feat.card)}>Detail</Link>
             </div>
           </div>
-          <div><Poster t={feat.card} priority /></div>
+          <div className="heropic"><Poster t={feat.card} priority /></div>
         </section>
       )}
       <PromoStrip />
