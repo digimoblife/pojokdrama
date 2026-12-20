@@ -1,27 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { parseAll, useProgRaw } from "@/lib/progress";
+import { useMe } from "@/lib/me-client";
 
 export type Ep = { n: number; label?: string; href: string; state: "unreleased" | "free" | "prem" };
 
 /* Daftar episode. Halaman serialnya di-cache untuk semua pengunjung, jadi status premium diambil di klien:
    pengguna premium tidak melihat gembok dan label "khusus premium". */
 export function EpisodeList({ items, cur, titleId }: { items: Ep[]; cur: number; titleId: number }) {
-  const [premium, setPremium] = useState(false);
+  // Status premium datang dari /api/me yang diambil Nav (lib/me-client); tidak mengambil sendiri.
+  const premium = useMe()?.role === "premium";
   const raw = useProgRaw();
   const done = parseAll(raw)[titleId]?.done ?? [];
-  useEffect(() => {
-    let live = true;
-    const load = () => fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (live && d) setPremium(d.role === "premium"); }).catch(() => {});
-    load();
-    const onVisible = () => { if (document.visibilityState === "visible") load(); };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pd:me", load);
-    return () => { live = false; document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("pd:me", load); };
-  }, []);
 
   return (
     <div className="eps">

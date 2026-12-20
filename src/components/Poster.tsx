@@ -3,13 +3,15 @@ import type { CSSProperties, ReactNode } from "react";
 import { Scroller } from "./Scroller";
 import { posterSub, titleHref, type TitleCard } from "@/lib/titles";
 
-export function Poster({ t, rank, ep }: { t: TitleCard; rank?: number; ep?: number }) {
+/** `priority`: gambar utama di atas layar (poster hero). Dimuat langsung dengan prioritas tinggi, bukan lazy,
+    karena gambar inilah kandidat LCP di desktop. */
+export function Poster({ t, rank, ep, priority }: { t: TitleCard; rank?: number; ep?: number; priority?: boolean }) {
   return (
     <Link className="poster" href={titleHref(t, ep)} style={{ "--h": t.hue } as CSSProperties}>
       <div className={`pimg${t.poster ? " has" : ""}`}>
         {t.poster
           // eslint-disable-next-line @next/next/no-img-element -- sudah WebP 400x600 dari server kita
-          ? <img src={t.poster} alt={`Poster ${t.title}`} loading="lazy" decoding="async" width={400} height={600} />
+          ? <img src={t.poster} alt={`Poster ${t.title}`} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding={priority ? "sync" : "async"} width={400} height={600} />
           : <span className="big" aria-hidden="true">{t.title.charAt(0)}</span>}
         <div className="ptag">
           {t.type === "film" && <span className="badge b-neu">Film</span>}

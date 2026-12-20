@@ -362,10 +362,14 @@ footer .fhub b{color:var(--tx);font-weight:700}
 .npromo-now{font-size:18px;color:var(--pt)}
 .npromo-l{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu);text-align:left}
 .npromo-l li{display:flex;align-items:center;gap:6px}
-.promostrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:16px;padding:10px 12px;border-radius:12px;background:var(--ps);border:1px solid var(--pb);color:var(--pt);font-size:14px}
+/* Bar promo melayang (fixed) agar kemunculannya yang menunggu /api/me tidak menggeser konten (CLS). */
+.promostrip{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;width:min(760px,calc(100% - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:12px;background:var(--ps);border:1px solid var(--pb);color:var(--pt);font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);animation:promoup .3s ease-out}
+@keyframes promoup{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translateX(-50%)}}
+@media (max-width:860px){.promostrip{bottom:calc(70px + env(safe-area-inset-bottom));font-size:13px}}
+@media (prefers-reduced-motion:reduce){.promostrip{animation:none}}
 .promostrip .t{flex:1 1 220px;min-width:0}
 .promostrip s{color:var(--mu);margin-left:4px}
-.promox{border:0;background:none;color:var(--mu);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
+.promox{border:0;background:none;color:var(--mu);font-size:22px;line-height:1;cursor:pointer;min-width:32px;min-height:32px;padding:0 4px}
 .upsell s,.ql s{opacity:.7}
 .promonote{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--pt);margin:0 0 10px}
 

@@ -3,12 +3,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { PopupPayload } from "@/lib/popup-core";
+import { loadMe } from "@/lib/me-client";
 
-/* Popup promo bergambar. Isinya diatur admin (Popup promo) dan datang lewat /api/me, yang sekaligus menentukan siapa yang
+/* Popup promo bergambar. Isinya diatur admin (Popup promo) dan datang lewat /api/me (lib/me-client), yang sekaligus menentukan siapa yang
    boleh melihatnya. Setelah ditutup tidak muncul lagi selama jeda yang diatur; mengganti gambar atau tujuan (versi baru)
    membuatnya muncul lagi. Tidak tampil di halaman bayar, akun, atau saat menonton. */
 
 const KEY = "promo.popup.closed";
+const POPUP_DELAY_MS = 1200;
 const HIDE = ["/harga", "/masuk", "/bayar", "/akun", "/series", "/film", "/info"];
 
 function closedRecently(v: string): boolean {
@@ -24,16 +26,26 @@ export function PromoPopup() {
   const closeRef = useRef<HTMLButtonElement>(null);
   const skip = HIDE.some((p) => path === p || path.startsWith(p + "/"));
 
+  // Popup baru dibuka setelah pengunjung berinteraksi (sentuh, klik, gulir, tombol). Gambar popup lebih besar dari
+  // apa pun di layar, jadi bila muncul sebelum interaksi Chrome mencatatnya sebagai LCP (sempat terukur ~5,7 dtk).
+  // Setelah interaksi pertama, LCP sudah final dan popup tidak memengaruhinya lagi.
   useEffect(() => {
     if (skip) return;
     let live = true;
-    const t = setTimeout(() => {
-      fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-        const p = d?.popup as PopupPayload | null | undefined;
-        if (live && p && !closedRecently(p.v)) setPopup(p);
-      }).catch(() => {});
-    }, 1500);
-    return () => { live = false; clearTimeout(t); };
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const evs = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    const off = () => evs.forEach((e) => window.removeEventListener(e, start));
+    function start() {
+      off();
+      t = setTimeout(() => {
+        loadMe().then((d) => {
+          const p = d?.popup;
+          if (live && p && !closedRecently(p.v)) setPopup(p);
+        });
+      }, POPUP_DELAY_MS);
+    }
+    evs.forEach((e) => window.addEventListener(e, start, { once: true, passive: true }));
+    return () => { live = false; off(); clearTimeout(t); };
   }, [skip]);
 
   const close = () => {

@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Icon } from "./Icon";
 import type { Promo } from "@/lib/pricing";
+import { useMe } from "@/lib/me-client";
 
-/* Promo harga pengguna baru. Halaman publik di-cache, jadi PromoStrip menanyakan /api/me siapa yang berhak melihatnya.
+/* Promo harga pengguna baru. Halaman publik di-cache, jadi PromoStrip memakai /api/me (lib/me-client) untuk tahu siapa yang berhak melihatnya.
    PromoCard dirender di /harga (dinamis) dengan status yang sudah diketahui server. */
 
 export const rp = (n: number) => "Rp " + n.toLocaleString("id-ID");
@@ -32,17 +33,17 @@ export function PromoCard({ promo }: { promo: Promo }) {
 
 const DISMISS = "promo.strip.off";
 
-/** Strip tipis di beranda. Hanya tampil untuk tamu dan pengguna yang belum pernah membeli; bisa ditutup. */
+/** Bar promo di beranda. Hanya tampil untuk tamu dan pengguna yang belum pernah membeli; bisa ditutup.
+    Melayang di bawah layar (position: fixed), bukan disisipkan di antara konten: datanya baru ada setelah /api/me,
+    dan menyisipkannya di alur halaman menggeser semua baris di bawahnya (CLS). */
 export function PromoStrip() {
-  const [promo, setPromo] = useState<Promo | null>(null);
-  useEffect(() => {
-    try { if (localStorage.getItem(DISMISS)) return; } catch {}
-    let live = true;
-    fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && d?.promo) setPromo(d.promo); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
-  if (!promo) return null;
-  const close = () => { setPromo(null); try { localStorage.setItem(DISMISS, "1"); } catch {} };
+  const promo = useMe()?.promo ?? null;
+  const [closed, setClosed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try { return !!localStorage.getItem(DISMISS); } catch { return false; }
+  });
+  if (!promo || closed) return null;
+  const close = () => { setClosed(true); try { localStorage.setItem(DISMISS, "1"); } catch {} };
   return (
     <div className="promostrip" role="note">
       <Icon name="crown" />

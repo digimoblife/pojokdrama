@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { SearchBox } from "./SearchBox";
 import { CATEGORIES } from "@/db/schema";
+import { refreshMe, useMe } from "@/lib/me-client";
 
 type Counts = Record<string, number>;
 
@@ -28,9 +29,7 @@ function toggleTheme() {
   try { localStorage.setItem("theme", next); } catch {}
 }
 
-type MeNav = { ticketUnread?: number; promo?: { from: number } | null; user: { name: string; premium: boolean; lifetime: boolean; premiumUntil: string | null } | null };
-
-function premInfo(u: NonNullable<MeNav["user"]>) {
+function premInfo(u: { lifetime: boolean; premiumUntil: string | null }) {
   if (u.lifetime) return "Premium Lifetime";
   const days = u.premiumUntil ? Math.max(1, Math.ceil((new Date(u.premiumUntil).getTime() - Date.now()) / 86400e3)) : 0;
   return `Premium · sisa ${days} hari`;
@@ -41,19 +40,19 @@ export function Nav({ counts }: { counts: Counts }) {
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [me, setMe] = useState<MeNav | null>(null);
+  const me = useMe();
 
   // Status login diambil di klien supaya halaman publik tetap bisa di-cache (ISR).
+  // Nav pemicu satu-satunya; komponen lain membaca hasilnya lewat useMe() (lib/me-client).
   useEffect(() => {
-    let live = true;
-    const load = () => fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && d) setMe(d); }).catch(() => {});
+    const load = () => { void refreshMe(); };
     load();
     // Muat ulang saat tab kembali aktif (misalnya setelah bayar di tab lain) atau saat halaman memintanya (PendingRefresh).
     const onVisible = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", load);
     window.addEventListener("pd:me", load);
-    return () => { live = false; document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("pageshow", load); window.removeEventListener("pd:me", load); };
+    return () => { document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("pageshow", load); window.removeEventListener("pd:me", load); };
   }, [path]);
 
   // Tutup menu dan pencarian saat pindah halaman (menyesuaikan state saat render, bukan di effect).
