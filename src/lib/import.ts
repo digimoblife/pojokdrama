@@ -4,6 +4,7 @@
 import { CATEGORIES, type Category } from "@/db/schema";
 import { cleanTitle } from "./title-clean";
 import { looksCut } from "./seo-text";
+import { normalizeTag } from "./tags";
 
 export const IMPORT_COLUMNS = [
   { label: "Judul", key: "judul", required: true, rule: "Teks. Judul resmi yang tampil di situs", example: "Cahaya di Ujung Jalan" },
@@ -102,7 +103,7 @@ const normKey = (k: string) => {
 
 /** Pemeran dipisah koma, atau titik koma bila ada (mis. "A - Peran; B - Peran"). */
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const META = /\s*(?:Release Date|Runtime|Duration|Language|Country|Episodes|Network|Writer|Screenwriter|Director|Broadcast)\s*:.*$/i;
+const META = /\s*(?:Release Date|Runtime|Duration|Language|Country|Episodes|Network|Writer|Screenwriter|Director|Broadcast|Distributor)\s*:.*$/i;
 
 /** Kolom kategori hasil salin dari situs lain sering membawa metadata mentah, misalnya
     "Youth Release Date: September 13" | "2025 -- Runtime: Sat 22:40 Language: Korean Country: South Korea".
@@ -121,10 +122,12 @@ export function cleanKategori(raw: string): { tokens: string[]; releaseDate: str
     for (const piece of part.replace(META, "").split(/\s*,\s*|\s+\/\s+/)) {
       const x = piece.trim();
       if (!x || (x !== "18+" && /^[\d\s\-–.,:]/.test(x)) || x.length > 40) continue;
-      const tag = /[a-z]/.test(x) && x === x.toLowerCase() ? x.replace(/\b\w/g, (c) => c.toUpperCase()) : x;
-      if (seen.has(tag.toLowerCase())) continue;
-      seen.add(tag.toLowerCase());
-      tokens.push(tag);
+      for (const n of normalizeTag(x)) {
+        const tag = /[a-z]/.test(n) && n === n.toLowerCase() ? n.replace(/\b\w/g, (c) => c.toUpperCase()) : n;
+        if (seen.has(tag.toLowerCase())) continue;
+        seen.add(tag.toLowerCase());
+        tokens.push(tag);
+      }
     }
   }
   return { tokens, releaseDate };
