@@ -39,12 +39,17 @@ function isNewTitle(r: { releaseDate: string | null; publishedAt: Date | null })
   return !!ref && Date.now() - ref.getTime() < NEW_DAYS * 86400e3;
 }
 
-/** Urutan umum (kategori, katalog, serial unggulan, judul terkait): terakhir terbit di situs lebih dulu. */
+/** Urutan dasar (serial unggulan, pencarian, judul terkait) dan penentu akhir: terakhir terbit di situs lebih dulu. */
 const newestFirst = [desc(titles.publishedAt), desc(titles.id)];
 
 /** Khusus "Baru Tayang": judul bertanggal rilis lebih dulu (rilis terbaru di depan), lalu judul tanpa
     tanggal rilis menurut waktu terbit di situs. */
 const releasedFirst = [sql`${titles.releaseDate} desc nulls last`, ...newestFirst];
+
+/** Urutan daftar film, kategori, dan katalog: tahun terbaru di depan, lalu tanggal rilis, lalu waktu terbit di situs
+    sebagai penentu bila tahunnya sama. Serial yang masih tayang (ongoing) tetap didahulukan agar tidak bergeser. */
+const yearFirst = [desc(titles.year), sql`${titles.releaseDate} desc nulls last`, ...newestFirst];
+const listOrder = [sql`(${titles.type} = 'series' and ${titles.seriesState} = 'ongoing') desc`, ...yearFirst];
 
 function toCard(r: Row): TitleCard {
   return {
@@ -72,9 +77,9 @@ async function select(where: ReturnType<typeof and> | undefined, order: ReturnTy
 
 /** Judul terbaru semua jenis (film, serial, variety) untuk baris "Baru Tayang" di beranda. */
 export const latestTitles = (n = 14) => select(published, releasedFirst, n);
-export const latestFilms = (n = 14) => select(and(published, eq(titles.type, "film")), newestFirst, n);
-export const latestSeries = (n = 14) => select(and(published, eq(titles.type, "series")), newestFirst, n);
-export const byCategory = (c: Category, n = 14) => select(and(published, eq(titles.category, c)), newestFirst, n);
+export const latestFilms = (n = 14) => select(and(published, eq(titles.type, "film")), yearFirst, n);
+export const latestSeries = (n = 14) => select(and(published, eq(titles.type, "series")), listOrder, n);
+export const byCategory = (c: Category, n = 14) => select(and(published, eq(titles.category, c)), listOrder, n);
 
 export async function featuredSeries() {
   const [r] = await db.select({ t: titles, released: releasedSql }).from(titles)
@@ -113,7 +118,7 @@ export async function listTitles(opts: CatalogFilters & { page?: number }) {
   const where = and(...conds);
   const page = Math.max(1, opts.page ?? 1);
   const [items, [{ n }]] = await Promise.all([
-    select(where, newestFirst, CATALOG_PAGE_SIZE, (page - 1) * CATALOG_PAGE_SIZE),
+    select(where, listOrder, CATALOG_PAGE_SIZE, (page - 1) * CATALOG_PAGE_SIZE),
     db.select({ n: count() }).from(titles).where(where),
   ]);
   return { items, total: Number(n), page, pages: Math.max(1, Math.ceil(Number(n) / CATALOG_PAGE_SIZE)) };
